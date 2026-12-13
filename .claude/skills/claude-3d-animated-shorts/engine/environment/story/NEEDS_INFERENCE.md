@@ -36,6 +36,7 @@ Before planning, building, or fixing any story or set:
    - **Counts:** private interior `1–2`; street/plaza/market/school `6–12`; park/pond `4–8`; shop `3–6`.
    - **Activity & reactions:** each has a fitting activity loop and reacts to major story beats.
    - **Implementation:** Styx actors (toon + ink); above 6 extras use instanced variants; mid/background placement, slightly lower saturation & contrast, never occlude main faces, deterministic from `t`.
+- **Realistic Walking & Glitch-Free Sitting (STRICT):** Whenever ANY character (main cast OR background extra) is walking (`act: 'walk'`), they MUST physically travel across the 3D world (`p` advances smoothly at `~0.7–1.2 m/s` passing by/through the scene from off-screen to off-screen — NEVER walking in place on a treadmill and NEVER teleport-looping inside the frame!). Whenever a character is seated facing the front camera (bench, chair, sofa), use a valid stable seated pose grounded cleanly on the seat with ZERO leg/hip glitching or clipping.
 
 ---
 

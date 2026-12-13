@@ -12,6 +12,7 @@
 - [ ] **Hero Story Beat Framing:** Key story object (e.g. leaping fish, released ducks) is `100%` inside frame (`fullyInFrame: true`), clearly scaled & readable at phone size, with reaction cues.
 - [ ] **Cast Uniqueness & Contrast:** Every new character differs in `>= 4/6` traits from ALL existing looks (including suspenders/hats/props) in `cast/REGISTRY.md`, and contrasts against boat/set colors.
 - [ ] **Temporal Stability & Determinism:** Zero per-frame wall-clock grain; same-frame render gives `0` diff pixels in character & water regions; expression changes hold `>= 6 frames`.
+- [ ] **Realistic Walking & Glitch-Free Sitting:** Every walking character (main OR extra) physically translates across the 3D path (`p` advances linearly with `t * speed`, passing through from off-screen to off-screen — NEVER walking in place or looping inside frame). Front-cam seated characters rest stably on bench/chair/sofa with zero leg/hip glitching or seat clipping.
 - [ ] **Untouched Scope Verified:** `git status --short` confirms zero unauthorized edits to characters, rig, animation, dialogue, camera cuts, export, `addStyxLighting`, or `post.js`.
 
 ---
@@ -72,3 +73,8 @@
 - **Failure (logged before fix):** (a) Umbrella floated in mid-air behind Miguel instead of being gripped in his hand via `propAnchor` IK; (b) Ella stood in front of the waiting shed bench without holding her coffee cup; (c) Miguel & Ella stood instead of sitting on chairs (bistro), sofa (sala), and bench (park) when the script explicitly describes them seated.
 - **Fix:** (a) Expose `getUmbrellaGripWorld()` and `getCoffeeGripWorld()` in `waitingShed.mjs` and attach Miguel's right hand to the umbrella handle (`propAnchor` IK) and Ella's hand to the coffee cup; (b) position seated characters cleanly on the bench/chairs/sofa (feet grounded, bodies resting on seat height, knees under bistro table, hands resting on table/props); (c) add a wooden park bench in Beat 7 so Miguel & fading Ella sit on it as scripted.
 - **Automated Check:** Visual inspection of every beat still confirming `0` floating held props and every scripted seated beat has characters physically seated on furniture.
+
+### L-12 — Treadmill Walk-In-Place Extras & Front-Cam Sitting Glitch (Miguel & Ella Review Clips)
+- **Failure (logged before fix):** (a) Background extras with `act: 'walk'` had static `p` coordinates, causing them to walk in place like a treadmill instead of physically walking past; (b) passing `act: 'sit'` (not a native Styx `ACTS` key) caused front-camera seated characters to jitter/glitch on the park bench and sofa.
+- **Fix:** (a) Standing rule added to `FAILURES_AND_LESSONS.md` & `NEEDS_INFERENCE.md`: ANY walking character (main or extra) MUST translate continuously across the 3D path (`x/z = start + dir * t * speed`) passing smoothly through the scene with zero in-place treadmill loops and zero in-frame reset loops; (b) seated front-cam characters use stable native `act: 'idle'` (or `talk`/`cross`) anchored cleanly to seat height with zero leg/seat glitching.
+- **Automated Check:** Automated check in `miguel-ella-review.html` verifies every `act: 'walk'` actor moves `>= 0.5 m/s` across the 3D scene and every seated actor uses a valid native Styx act with zero invalid-act fallback.
