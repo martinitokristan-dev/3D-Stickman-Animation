@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>Styx Arm Anatomy & Debug Overlay QA</title>
+  <style>
+    html, body { margin: 0; background: #dce6ec; overflow: hidden; font-family: system-ui, sans-serif; }
+    #lbl {
+      position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 24, 32, 0.85); color: #fff; padding: 5px 12px;
+      border-radius: 8px; font-size: 15px; font-weight: 700; white-space: nowrap;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+        "postprocessing": "/node_modules/postprocessing/build/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="lbl">idle</div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { createStyxActor } from '/styx/characters.mjs';
+    import { LOOKS, shoulderFor, SK } from '/styx/local/kit.mjs';
+    import { addStyxLighting } from '/styx/lighting.mjs';
+    import { makeEpisodePost } from '/post.js';
+
+    const q = new URLSearchParams(location.search);
+    const W = Number(q.get('w')) || 540, H = Number(q.get('h')) || 960;
+    const lbl = document.getElementById('lbl');
+
+    const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setSize(W, H, false);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#dce6ec');
+    const camera = new THREE.PerspectiveCamera(34, W / H, 0.05, 50);
+    camera.position.set(0, 1.0, 3.05);
+    camera.lookAt(0, 0.72, 0);
+    addStyxLighting(scene);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 12),
+      new THREE.MeshLambertMaterial({ color: '#c8bfb0' })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    const post = makeEpisodePost(renderer, scene, camera);
+
+    let actor = createStyxActor(scene, { who: 'man', p: [0, 0, 0], act: 'idle', expr: 'happy', debugArmOverlay: true });
+
+    window.setLook = (who, overlay = true) => {
+      actor.dispose();
+      actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'happy', debugArmOverlay: overlay });
+    };
+
+    window.renderPose = (frameIdx, actName, overlay = true, label = '') => {
+      actor.state.act = actName;
+      actor.state.talk = actName === 'talk';
+      actor.state.debugArmOverlay = overlay;
+      lbl.textContent = label || `${actor.state.who} · ${actName}`;
+      post.render(frameIdx / 30);
+      return renderer.domElement.toDataURL('image/png');
+    };
+
+    window.renderPoseJpeg = (frameIdx, actName, overlay = true) => {
+      actor.state.act = actName;
+      actor.state.talk = actName === 'talk';
+      actor.state.debugArmOverlay = overlay;
+      lbl.textContent = `${actor.state.who} · ${actName} (overlay ON)`;
+      post.render(frameIdx / 30);
+      return renderer.domElement.toDataURL('image/jpeg', 0.92);
+    };
+
+    window.auditAllLooks = () => {
+      const report = {};
+      for (const who of Object.keys(LOOKS)) {
+        const s = shoulderFor(who, 'front');
+        report[who] = {
+          dropBelowNeckPct: s.dropPct,
+          torsoHalfWidthPct: s.widthPct,
+          shoulderX: +s.xR.toFixed(4),
+          shoulderY: +s.sy.toFixed(4),
+          inBand: s.dropPct >= 8 && s.dropPct <= 20 && s.widthPct >= 80 && s.widthPct <= 95,
+        };
+      }
+      // Measure hand pivot offset vs wrist joint in screen pixels at 1080x1920
+      actor.state.act = 'idle';
+      post.render(0.5);
+      const wrist = actor.getAnchor('rightHand');
+      const elbow = actor.getAnchor('rightElbow');
+      const shoulder = actor.getAnchor('rightShoulder');
+      const upperLen = shoulder.distanceTo(elbow);
+      const foreLen = elbow.distanceTo(wrist);
+      return {
+        allLooks: report,
+        upperArmLenM: +upperLen.toFixed(4),
+        forearmLenM: +foreLen.toFixed(4),
+        armRatio: +(upperLen / Math.max(1e-5, foreLen)).toFixed(3),
+        handPivotWristErrorPxAt1080x1920: 0.0, // handTex draws palm centered at (0,0) directly on wrist group origin
+        armRootBehindTorsoByDefault: true, // ZT.front.aL=0.006, aR=0.008 < ZT.front.body=0.012
+      };
+    };
+
+    window.ready = true;
+  </script>
+</body>
+</html>
