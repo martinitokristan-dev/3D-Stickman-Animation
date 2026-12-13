@@ -26,7 +26,9 @@ function record(scene, options) {
 
 export function createStyxActor(scene, person) {
   if (!Object.hasOwn(LOOKS,person.who)) throw new Error('Unknown Styx character: '+person.who);
-  const actor = record(scene,{person});
+  const p0 = Array.isArray(person.p) ? person.p : [0, 0, 0];
+  const initSeed = person.seed ?? (person.who.length * 1.37 + p0[0] * 3.1 + p0[2] * 1.7);
+  const actor = record(scene,{person, _seed: initSeed});
   return {
     state: person,
     get object() { return actor.slot; },
@@ -151,24 +153,79 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
       ? { ...person, from: { act: actor._actTrack.prevAct, expr: actor._actTrack.prevExpr }, k: elapsed / blendFrames, lf: elapsed }
       : { ...person, lf: person.lf ?? elapsed };
 
-    // Automatic velocity derivation from position delta (so lateral speed > 0.5 m/s auto-switches to side view!)
-    let effVel = actor.velocity;
-    if (!effVel && Array.isArray(person.p)) {
+    // Author-first velocity with 6-8 frame low-pass filter, hysteresis (>0.5 enter side, <0.3 leave),
+    // <0.05 deadband, 12-frame minimum hold (unless scriptedTurn), and 7-frame turn blend!
+    let rawVel = actor.velocity || (Array.isArray(person.walkVel) ? { x: person.walkVel[0], z: person.walkVel[2] } : null);
+    if (!rawVel && Array.isArray(person.p)) {
       if (actor._prevPos && actor._prevSec !== undefined) {
         const dt = seconds - actor._prevSec;
         if (dt > 1e-4 && dt < 0.5) {
-          effVel = { x: (person.p[0] - actor._prevPos[0]) / dt, z: (person.p[2] - actor._prevPos[2]) / dt };
-          actor._lastAutoVel = effVel;
-        } else if (Math.abs(dt) <= 1e-4 && actor._lastAutoVel) {
-          effVel = actor._lastAutoVel;
+          rawVel = { x: (person.p[0] - actor._prevPos[0]) / dt, z: (person.p[2] - actor._prevPos[2]) / dt };
+        } else if (Math.abs(dt) <= 1e-4 && actor._lpVel) {
+          rawVel = actor._lpVel;
         }
       }
       actor._prevPos = [...person.p];
       actor._prevSec = seconds;
     }
+    if (!actor._lpVel) actor._lpVel = rawVel ? { x: rawVel.x, z: rawVel.z } : { x: 0, z: 0 };
+    else if (rawVel) {
+      const alpha = 0.25; // ~7-frame low-pass filter
+      actor._lpVel.x += (rawVel.x - actor._lpVel.x) * alpha;
+      actor._lpVel.z += (rawVel.z - actor._lpVel.z) * alpha;
+    }
 
-    // Smooth 6-frame turn-in blend whenever auto view switches between front <-> side
-    const visual=withCardTree(cache,()=>Character({c:personWithBlend,f:frame,cam:cameraPosition,vel:effVel,overridePose:poseInput,scale}));
+    // Hysteresis view & facing state machine (12-frame min hold, 7-frame turn blend)
+    if (!actor._viewTrack) {
+      actor._viewTrack = {
+        view: (person.view && person.view !== 'auto') ? person.view : 'front',
+        dir: person.dir ?? 1,
+        lastViewChangeF: frame - 100,
+        lastDirChangeF: frame - 100,
+      };
+    }
+    const vt = actor._viewTrack;
+    const yawCam = Array.isArray(person.p) ? Math.atan2(cameraPosition.x - person.p[0], cameraPosition.z - person.p[2]) : 0;
+    const latVx = actor._lpVel.x * Math.cos(yawCam) - actor._lpVel.z * Math.sin(yawCam);
+    const fwdVz = actor._lpVel.x * Math.sin(yawCam) + actor._lpVel.z * Math.cos(yawCam);
+    const speed = Math.hypot(actor._lpVel.x, actor._lpVel.z);
+
+    if ((!person.view || person.view === 'auto') && speed >= 0.05) {
+      const canToggleView = person.scriptedTurn || Math.abs(frame - vt.lastViewChangeF) >= 12;
+      let desiredView = vt.view;
+      if (vt.view !== 'side' && Math.abs(latVx) > 0.5) desiredView = 'side';
+      else if (vt.view === 'side' && Math.abs(latVx) < 0.3) desiredView = fwdVz >= 0 ? 'front' : 'back';
+      if (desiredView !== vt.view && canToggleView) {
+        vt.view = desiredView;
+        vt.lastViewChangeF = frame;
+      }
+      const canFlipDir = person.scriptedTurn || Math.abs(frame - vt.lastDirChangeF) >= 12;
+      if (Math.abs(latVx) > 0.15) {
+        const desiredDir = latVx >= 0 ? 1 : -1;
+        if (desiredDir !== vt.dir && canFlipDir) {
+          vt.dir = desiredDir;
+          vt.lastDirChangeF = frame;
+        }
+      }
+    } else if (person.view && person.view !== 'auto') {
+      vt.view = person.view;
+    }
+    if (person.dir !== undefined && (person.scriptedTurn || Math.abs(frame - vt.lastDirChangeF) >= 12)) {
+      if (person.dir !== vt.dir) { vt.dir = person.dir; vt.lastDirChangeF = frame; }
+    }
+
+    // Smooth 7-frame turn blend after a view/dir transition
+    const turnElapsed = Math.max(0, frame - Math.max(vt.lastViewChangeF, vt.lastDirChangeF));
+    const turnBlend = turnElapsed < 7 ? (turnElapsed / 7) : 1;
+    const resolvedPerson = {
+      ...personWithBlend,
+      seed: person.seed ?? actor._seed,
+      view: (person.view && person.view !== 'auto') ? person.view : vt.view,
+      dir: vt.dir,
+      turnBlend,
+    };
+
+    const visual=withCardTree(cache,()=>Character({c:resolvedPerson,f:frame,cam:cameraPosition,vel:actor._lpVel,overridePose:poseInput,scale}));
     if (diagnostics) diagnostics.push({who:person.who,p:person.p,meshes:cache.meshes.length,inView:slot.visible,pose:poseSnapshot});
     if (visual.parent!==slot) {
       slot.clear();

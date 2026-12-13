@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>Clip 2 Per-Frame Logger (Read-Only Diagnostic)</title>
+  <style>html, body { margin: 0; background: #10141d; overflow: hidden; }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+        "postprocessing": "/node_modules/postprocessing/build/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'three';
+    import { makeEpisodePost } from '/post.js';
+    import { createStyxActor, defineStyxCharacter, updateStyxCharacters } from '/styx/characters.mjs';
+    import { buildPlazaFountain } from '/environment/sets/plazaFountain.mjs';
+    import { NOINK_LAYER } from '/environment/config.mjs';
+
+    const W = 720, H = 1280;
+    const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.setSize(W, H, false);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(44, W / H, 0.1, 180);
+    camera.layers.enable(NOINK_LAYER);
+    camera.position.set(0.05, 1.55, 5.1);
+    camera.lookAt(0.0, 1.02, -0.6);
+    camera.updateMatrixWorld(true);
+
+    const setGroup = buildPlazaFountain({ enhanced: true });
+    scene.add(setGroup);
+    await setGroup.userData?.ready;
+
+    const MIGUEL = defineStyxCharacter('miguel', { base: 'youngman', look: { skin: '#fdf9f6', hair: '#261e1a', hairStyle: 'part', hat: null, outfit: 'vest', main: '#3b6ea5', second: '#e8edf2', accent: '#2c4c70', pants: '#34383d', scale: 0.98, wide: 0.96, shoe: '#4a3728' } });
+    const ELLA = defineStyxCharacter('ella', { base: 'woman', look: { skin: '#fdf9f6', hair: '#4e3226', hairStyle: 'bob', hat: null, outfit: 'dress', main: '#d96b7c', second: '#f7e6e0', accent: '#c9a058', scale: 0.93, wide: 0.88, shoe: '#5c3c36' } });
+    const NANAY = defineStyxCharacter('nanay', { base: 'woman', look: { skin: '#fdf9f6', hair: '#6b6662', hairStyle: 'bun', hat: null, glasses: true, outfit: 'dress', main: '#4d7c73', second: '#ece5d6', accent: '#8c6e4e', scale: 0.91, wide: 1.06, shoe: '#4d3b2e' } });
+    const BATA = defineStyxCharacter('batapark', { base: 'kid', look: { skin: '#fdf9f6', hair: '#362820', hairStyle: 'curly', hat: 'cap', hatCol: '#d99e2b', outfit: 'vest', main: '#3b8c5a', second: '#3b8c5a', accent: '#d99e2b', pants: '#3a5778', scale: 0.68, headK: 1.08, wide: 0.92, shoe: '#8c3d35' } });
+    const EX1 = defineStyxCharacter('filcom1', { base: 'youngman', look: { skin: '#fdf9f6', hair: '#2e2a28', hairStyle: 'slick', hat: 'cap', hatCol: '#5c6b78', outfit: 'vest', main: '#7d8a80', second: '#d8d4cc', pants: '#454a50', scale: 0.96, shoe: '#383430' } });
+    const EX2 = defineStyxCharacter('filcom2', { base: 'woman', look: { skin: '#fdf9f6', hair: '#3d2d24', hairStyle: 'bob', hat: null, outfit: 'dress', main: '#9e8470', second: '#e8e0d5', accent: '#7a6858', scale: 0.90, shoe: '#453a34' } });
+    const EX3 = defineStyxCharacter('filcom3', { base: 'youngman', look: { skin: '#fdf9f6', hair: '#24201e', hairStyle: 'part', hat: null, outfit: 'vest', main: '#6b7585', second: '#d6d2ca', pants: '#3b4046', scale: 1.00, shoe: '#332f2c' } });
+    const EX4 = defineStyxCharacter('filcom4', { base: 'woman', look: { skin: '#fdf9f6', hair: '#4a3d36', hairStyle: 'bun', hat: null, outfit: 'dress', main: '#7a8a78', second: '#e2ded6', accent: '#687566', scale: 0.92, shoe: '#3e3834' } });
+
+    const specs = [
+      { id: 'miguel', who: MIGUEL, p: [-0.45, 0.22, 0.05], act: 'idle', expr: 'surprised' },
+      { id: 'ella', who: ELLA, p: [0.22, 0.22, 0.05], act: 'idle', expr: 'sad' },
+      { id: 'batapark', who: BATA, p: [0.85, 0.0, 0.55], act: 'point', expr: 'surprised' },
+      { id: 'nanay', who: NANAY, p: [-2.2, 0.0, -0.55], act: 'walk', expr: 'worried', walkVel: [0.42, 0, 0.05] },
+      { id: 'ex1', who: EX1, p: [-4.6, 0.0, -3.8], act: 'walk', expr: 'neutral', walkVel: [0.90, 0, 0] },
+      { id: 'ex2', who: EX2, p: [3.2, 0.0, -4.2], act: 'idle', expr: 'neutral' },
+      { id: 'ex3', who: EX3, p: [3.6, 0.0, -6.5], act: 'walk', expr: 'neutral', walkVel: [-0.85, 0, 0] },
+      { id: 'ex4', who: EX4, p: [2.2, 0.0, -6.2], act: 'idle', expr: 'neutral' },
+    ];
+    const actors = specs.map((s) => ({
+      ...s,
+      baseP: [...s.p],
+      actor: createStyxActor(scene, { who: s.who, p: [...s.p], act: s.act, expr: s.expr }),
+    }));
+
+    const post = makeEpisodePost(renderer, scene, camera);
+    const cropCanvas = document.createElement('canvas');
+    cropCanvas.width = 160; cropCanvas.height = 160;
+    const cropCtx = cropCanvas.getContext('2d');
+    const tmpV = new THREE.Vector3();
+
+    window.runClip2Diag = () => {
+      const logs = {};
+      for (const a of actors) logs[a.id] = [];
+      const nanayCrops = [];
+
+      for (let f = 0; f < 90; f++) {
+        const t = 1.0 + f / 30;
+        const dt = Math.max(0, t - 1.0);
+        setGroup.userData?.update?.(t);
+        for (const a of actors) {
+          if (a.walkVel) {
+            a.actor.state.p = [a.baseP[0] + a.walkVel[0] * dt, a.baseP[1], a.baseP[2] + a.walkVel[2] * dt];
+            if (Math.abs(a.walkVel[0]) > 0.05) a.actor.state.dir = a.walkVel[0] >= 0 ? 1 : -1;
+          }
+        }
+        post.render(t);
+
+        for (const a of actors) {
+          a.actor.object.updateMatrixWorld(true);
+          const lSh = a.actor.object.getObjectByName('leftShoulder');
+          const head = a.actor.object.getObjectByName('head');
+          const lShX = lSh ? lSh.getWorldPosition(tmpV).x : 0;
+          const shOff = Math.abs(lShX - a.actor.state.p[0]);
+          const view = shOff < 0.08 ? 'side' : 'front';
+          // Read face group X (tracks turn*0.16) and eyes X (tracks look*0.024)
+          const faceGroup = head?.children?.[1];
+          const faceTurnX = faceGroup ? +faceGroup.position.x.toFixed(4) : 0;
+          const eyeX = faceGroup?.children?.[0] ? +faceGroup.children[0].position.x.toFixed(4) : 0;
+          const cardScaleX = a.actor.object.children?.[0]?.children?.[1]?.scale?.x ?? 1;
+          logs[a.id].push({
+            f,
+            t: +t.toFixed(3),
+            p: a.actor.state.p.map((v) => +v.toFixed(3)),
+            vel: a.walkVel ? a.walkVel : [0, 0, 0],
+            view,
+            dir: cardScaleX >= 0 ? 1 : -1,
+            faceTurnX,
+            eyeX,
+            expr: a.actor.state.expr,
+            mouth: a.actor.state.talk || 0,
+          });
+
+          // Crop Nanay's exact projected head for 12 consecutive frames (f = 55..66, fully in frame!)
+          if (a.id === 'nanay' && f >= 55 && f <= 66 && head) {
+            const hp = head.getWorldPosition(new THREE.Vector3()).project(camera);
+            const cx = Math.round((hp.x * 0.5 + 0.5) * W);
+            const cy = Math.round((-hp.y * 0.5 + 0.5) * H);
+            const sx = Math.max(0, Math.min(W - 160, cx - 80));
+            const sy = Math.max(0, Math.min(H - 160, cy - 80));
+            cropCtx.drawImage(renderer.domElement, sx, sy, 160, 160, 0, 0, 160, 160);
+            nanayCrops.push({ f, png: cropCanvas.toDataURL('image/png') });
+          }
+        }
+      }
+
+      // Count face left-right flips (sign changes of faceTurnX) & view toggles for EVERY character!
+      const summary = {};
+      for (const a of actors) {
+        const arr = logs[a.id];
+        let faceFlips = 0, viewToggles = 0, dirFlips = 0;
+        const flipFrames = [];
+        for (let i = 1; i < arr.length; i++) {
+          if (arr[i].view !== arr[i - 1].view) viewToggles++;
+          if (arr[i].dir !== arr[i - 1].dir) dirFlips++;
+          if (Math.sign(arr[i].faceTurnX) !== Math.sign(arr[i - 1].faceTurnX) && Math.abs(arr[i].faceTurnX - arr[i - 1].faceTurnX) > 0.02) {
+            faceFlips++;
+            flipFrames.push(arr[i].f);
+          }
+        }
+        summary[a.id] = { faceFlips, viewToggles, dirFlips, flipFramesCount: flipFrames.length, sampleFlipFrames: flipFrames.slice(0, 12) };
+      }
+
+      return { summary, nanaySample: logs.nanay.slice(55, 67), nanayCrops };
+    };
+
+    window.ready = true;
+  </script>
+</body>
+</html>

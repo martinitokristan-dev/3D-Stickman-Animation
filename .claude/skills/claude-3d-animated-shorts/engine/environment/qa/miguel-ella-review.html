@@ -393,7 +393,7 @@
 
       if (withActors) {
         for (const aSpec of spec.actors) {
-          const a = createStyxActor(scene, { who: aSpec.who, p: [...aSpec.p], act: aSpec.act, expr: aSpec.expr });
+          const a = createStyxActor(scene, { who: aSpec.who, p: [...aSpec.p], act: aSpec.act, expr: aSpec.expr, walkVel: aSpec.walkVel || null });
           a._customOpacity = aSpec.opacity ?? 1.0;
           a._holdProp = aSpec.holdProp || null;
           a._tableReach = aSpec.tableReach || null;
