@@ -1,0 +1,99 @@
+{
+  "scene": "ang_huling_huli_ni_mang_tonyo",
+  "title": "Ang Huling Huli ni Mang Tonyo",
+  "set": "lawa_ng_mainit",
+  "timeOfDay": "goldenHour_to_sunset",
+  "directors_note": [
+    "Emotion: Warm grandfather-grandson wonder shifting into wind-blown wave thrill and awe-filled sunset peace.",
+    "Viewer focus: Mang Tonyo (brick-red shirt, tan salakot) and Bebot (white sando, olive shorts, red cap) centered in their wooden bangka against the golden-hour lake.",
+    "Beat 1 (Calm, t=0–4s): Glassy golden-hour reflections of boat & characters (with ink), gentle paddle dips with expanding ripple rings.",
+    "Beat 2 (Choppy -> Stormy, t=4–9s): Wind gusts, rising Gerstner waves rocking the bangka (heave/pitch/roll), bow splash and V-wake.",
+    "Beat 3 (Climax & Sunset, t=9–13s): Giant silvery fish leaps toward the boat as seagulls scatter against a crimson-gold sunset."
+  ],
+  "main_cast": [
+    {
+      "id": "mang_tonyo",
+      "sheet": "environment/cast/REGISTRY.md#mang_tonyo",
+      "look_spec": {
+        "hair": "#c8c6c2", "hairStyle": "part", "hat": null,
+        "outfit": "vest", "main": "#a84a38", "second": "#e8dcc4", "accent": "#d9b878", "pants": "#2c3642",
+        "mustache": true, "scale": 1.02, "wide": 1.14, "shoe": "#3b2f26"
+      },
+      "head_prop": "salakot_conical_hat (NEW prop attached read-only to head anchor)",
+      "face": "off-white (#fdf9f6, standard Styx)"
+    },
+    {
+      "id": "bebot",
+      "sheet": "environment/cast/REGISTRY.md#bebot",
+      "look_spec": {
+        "hair": "#1a1715", "hairStyle": "slick", "hat": "cap", "hatCol": "#c94032",
+        "outfit": "kid", "main": "#f7f5f0", "second": "#6b7348", "accent": "#c95838",
+        "scale": 0.74, "headK": 1.06, "wide": 0.88, "shoe": "#366b8a"
+      },
+      "face": "off-white (#fdf9f6, standard Styx)"
+    }
+  ],
+  "background_cast_and_life": [
+    {
+      "id": "distant_fisherman_1",
+      "type": "background_actor",
+      "count": 1,
+      "placement": "mid-background left (-11m, z=-16m)",
+      "style": "Styx actor in smaller wooden bangka (lower saturation, never occludes main cast)",
+      "loop": "gentle rowing/bobbing via buoyancy.mjs; turns & points toward giant fish leap at t=9.5s"
+    },
+    {
+      "id": "distant_fisherman_2",
+      "type": "background_actor",
+      "count": 1,
+      "placement": "mid-background right (+13m, z=-22m)",
+      "style": "Styx actor in smaller wooden bangka (lower saturation, distinct hat & shirt)",
+      "loop": "pulling fishing net & bobbing with waves; pauses in surprise at t=9.5s"
+    },
+    {
+      "id": "seagulls",
+      "type": "background_animals",
+      "count": 4,
+      "placement": "circling 4–9m above mid-lake",
+      "loop": "deterministic wing-flap & gliding circle; bank & scatter upward when giant fish leaps at t=9.5s"
+    },
+    {
+      "id": "shoreline_village_life",
+      "type": "ambient_shore",
+      "items": [
+        "3 Bahay Kubo (nipa huts) with warm glowing sunset lanterns along distant shore",
+        "8 swaying coconut & banana trees driven by deterministic wind ramp",
+        "6 bobbing water hyacinth clusters near shoreline",
+        "5 drifting golden-hour sunset cloud billboards"
+      ]
+    }
+  ],
+  "needs_list": {
+    "EXPLICIT": [
+      { "id": "lake_water", "need": "5 Gerstner waves, detail normal map, Fresnel HDRI/sky + planar boat/character reflections, shallow/deep color, crest & shoreline foam, sun glints, animated sea.state", "ladder": "Rung 3 (story/modules/ocean.mjs) + Rung 2 (CC0 HDRI)" },
+      { "id": "bangka_boat", "need": "4.8m Filipino bangka with curved bamboo outriggers (katig), crossbeams, deck, 6 buoyancy probes, paddle hand-grip anchors", "ladder": "Rung 3 (story/modules/bangka.mjs + buoyancy.mjs) + Rung 1 (oak_veneer_01 PBR)" },
+      { "id": "sagwan_paddles", "need": "Adult & child wooden paddles attached via propAnchor IK", "ladder": "Rung 3 (inside bangka.mjs)" },
+      { "id": "leaping_giant_fish", "need": "Large stylized silvery lake fish leaping toward bangka at t=9.5s with splash burst", "ladder": "Rung 3 (ballistic leap + wake.mjs splash)" }
+    ],
+    "IMPLIED": [
+      { "id": "wake_and_paddle_fx", "need": "V-wake foam ribbon, bow splash, paddle-dip ripple rings & gravity droplets", "ladder": "Rung 3 (story/modules/wake.mjs)" },
+      { "id": "salakot_hat_prop", "need": "Conical Filipino bamboo salakot attached read-only to Mang Tonyo head anchor", "ladder": "Rung 3 (new prop in bangka.mjs / props)" },
+      { "id": "fishing_gear", "need": "Coiled net, woven rattan bakag basket, water bucket on deck", "ladder": "Rung 1 (beveled prop builder)" },
+      { "id": "shoreline_and_sunset", "need": "Distant Lake Mainit shoreline, nipa huts, palms, mountain silhouette, golden-hour -> sunset sky", "ladder": "Rung 2 + Rung 3" }
+    ],
+    "AMBIENT": [
+      "2 distant fishermen on bangkas (bobbing + fish-leap reaction)",
+      "4 circling seagulls (wing-flap + scatter reaction at t=9.5s)",
+      "8 wind-swaying coconut/banana palms",
+      "6 floating shoreline water hyacinth clusters",
+      "5 drifting sunset cloud billboards",
+      "3 warm evening nipa hut lanterns"
+    ]
+  },
+  "water_and_physics_assumptions": [
+    "Bangka is 4.8 m long with 5 Gerstner waves (dominant wavelengths 4.2–9.6 m, wavelength/boat ratio 0.88–2.0×) and 6 hull/katig buoyancy probes baked deterministically at 1/60 s",
+    "Sea state ramps deterministically over 13 s: calm (t=0–4 s, sea.state=0.15) -> choppy (t=4–8 s, 0.58) -> stormy climax + giant fish leap (t=8–11 s, 0.92) -> sunset calm-down (t=11–13 s, 0.35); QA captures stills at calm, choppy, stormy + 3 s clip showing bob, paddle dips, V-wake, and fish leap",
+    "Planar mirrored reflection pass renders both the bangka and Styx characters (with ink) into the water reflection texture blended via Fresnel; characters are parented to the bangka deck with feet pinned to deck (< 1 px error) and read-only propAnchor IK for paddles"
+  ],
+  "seed": 4567
+}

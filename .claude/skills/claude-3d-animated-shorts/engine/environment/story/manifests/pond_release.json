@@ -1,0 +1,98 @@
+{
+  "scene": "pond_release",
+  "story_text": "Juan opens the cage and releases 1,000 ducks into the pond.",
+  "set": "pond_park",
+  "timeOfDay": "goldenHour",
+  "characters": ["juan"],
+  "entities": [
+    {
+      "id": "pond",
+      "type": "set_feature",
+      "need": "30m-long oval park pond oriented long-axis toward the portrait camera, with animated normal-map water, reflections, shoreline foam, muddy bank, smooth stones, swaying reeds, and lily pads",
+      "dimensions": { "widthX": 16, "lengthZ": 30, "orientation": "long_axis_toward_camera" },
+      "asset_ladder": {
+        "rung": "Rung 3 (Built-in Reusable Water Module + Rung 2 CC0 Poly Haven mud/stone/grass PBR textures)",
+        "module": "environment/story/modules/water.mjs"
+      }
+    },
+    {
+      "id": "park_ground_and_trees",
+      "type": "set_feature",
+      "need": "rolling park lawn with instanced wind-swaying grass blades, real bark/leaf-card trees, wooden lakeside bench, distant tree line, and golden-hour Poly Haven HDRI sky",
+      "asset_ladder": {
+        "rung": "Rung 2 (CC0 Poly Haven golden-hour HDRI + grass/mud/stone PBR) + Rung 1 (Project props library bench/lamp) + Rung 3 (Instanced grass & leaf-card trees)"
+      }
+    },
+    {
+      "id": "cage",
+      "type": "prop",
+      "need": "large slatted wooden crate/cage resting on the near bank, visibly packed with ducks (beaks/heads poking through slats before opening), hinged door swings open at t=4.0s with 0.4s anticipation pause before rush",
+      "anchor": "juan.hands (door latch interaction; read-only)",
+      "asset_ladder": {
+        "rung": "Rung 1 (Project oak_veneer_01 PBR + beveled prop builder, animated hinged door + packed interior ducks driven by t)"
+      }
+    },
+    {
+      "id": "ducks",
+      "type": "crowd",
+      "model": "duck",
+      "count": 1000,
+      "scaleMultiplier": 1.5,
+      "style": "toon",
+      "outline": "distance_faded_backface_hull",
+      "spawn": {
+        "from": "cage.door",
+        "doorOpen": 4.0,
+        "anticipationPause": 0.4,
+        "start": 4.4,
+        "end": 9.0,
+        "duration": 4.6,
+        "curve": "burst-then-trickle"
+      },
+      "variety": ["size_0.82_to_1.18", "tints_yellow_cream_mallard_buff", "tumbling_entry", "diving_tail_up", "water_shake_off"],
+      "behavior": [
+        "ballistic_arc",
+        "splash_on_landing",
+        "swim_flock_soft_separation",
+        "bank_edge_spillover",
+        "avoid:juan",
+        "wander"
+      ],
+      "bounds": "pond_plus_bank_edge",
+      "asset_ladder": {
+        "rung": "Rung 3 (Built-in Reusable Crowd Module — InstancedMesh Near <=800 tri / Far <=200 tri LOD + distance-faded back-face toon ink hull, GPU vertex wing-flap/shake/bob, pre-baked fixed-1/60s deterministic simulation cache)",
+        "module": "environment/story/modules/crowd.mjs"
+      }
+    }
+  ],
+  "fx": [
+    {
+      "type": "splash",
+      "on": "ducks.landing",
+      "asset_ladder": "Rung 3 (Reusable Water + Particles Module — pooled arcing water droplets with gravity)"
+    },
+    {
+      "type": "ripples",
+      "on": "ducks",
+      "asset_ladder": "Rung 3 (Reusable Water Module — expanding concentric ripple rings on landing & swimming)"
+    },
+    {
+      "type": "feathers",
+      "at": "cage.door",
+      "t": 4.4,
+      "count": 60,
+      "asset_ladder": "Rung 3 (Reusable Particles Module — seeded drifting white/yellow feathers)"
+    }
+  ],
+  "framing_needs": [
+    "cage door packed with ducks and Juan clearly visible on near bank at t=4.0s–4.4s",
+    "whole 30m pond (long axis toward camera) and spreading 1,000-duck flock visible at t=9.0s with near/mid ducks >= 20px wide at 1080x1920"
+  ],
+  "qa_extra_gates": [
+    "ducks >= 20px wide in t=9.0s wide shot at 1080x1920",
+    "zero ducks overlapping Juan",
+    "zero ducks outside pond+bank bounds",
+    "exactly 1,000 ducks spawned by t=9.0s"
+  ],
+  "seed": 1234
+}

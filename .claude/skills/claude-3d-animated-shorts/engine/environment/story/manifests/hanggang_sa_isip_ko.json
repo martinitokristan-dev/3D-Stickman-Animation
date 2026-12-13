@@ -1,0 +1,77 @@
+{
+  "slug": "hanggang-sa-isip-ko",
+  "title": "Hanggang Sa Isip Ko, Ikaw Ay Akin (Parts 1–3)",
+  "language": "Tagalog (Filipino)",
+  "culture": "Contemporary Philippines (Metro Manila / provincial town)",
+  "audioParts": [
+    { "part": 1, "file": "D:/PROJECTS/Tiktok_PHv3/productions/audio_inbox/hanggang_sa_isip_ko/Audio1.mp3", "durationS": 280.19 },
+    { "part": 2, "file": "D:/PROJECTS/Tiktok_PHv3/productions/audio_inbox/hanggang_sa_isip_ko/Audio2.mp3", "durationS": 264.91 },
+    { "part": 3, "file": "D:/PROJECTS/Tiktok_PHv3/productions/audio_inbox/hanggang_sa_isip_ko/Audio3.mp3", "durationS": 330.84 }
+  ],
+  "totalDurationS": 875.94,
+  "directorsNote": [
+    "Emotion: Bittersweet Filipino psychological romance — warm longing in Part 1, creeping uncanny dread in Part 2, quiet grief and grounded self-love healing in Part 3.",
+    "Viewer focus: Always lock on Miguel's eyes and Ella's gentle presence — then let the EMPTY chair, EMPTY room, and EMPTY park bench next to Miguel deliver the devastating twist.",
+    "Key visual moments: (1) Miguel offering his umbrella under pouring rain at the Filipino waiting shed, (2) warm bistro promise holding hands, (3) Nanay looking at the empty chair & empty bedroom, (4) park kid pointing at the empty bench space as Ella fades smoothly to 0% opacity, (5) hospital doctor's compassionate truth and Miguel helping a child under a golden Philippine sunset.",
+    "Realism vs Toon: Every Philippine setting (rainy jeepney waiting shed, warm bistro, home sala, grocery aisle, golden R4 bedroom, sunny plaza park, cool clinical consultation room) is stylized-realistic PBR/HDRI with ZERO outlines, so Miguel & Ella's off-white toon faces pop cleanly.",
+    "Background life: Real Filipino streetlife (commuters, sari-sari store, passing tricycle/jeepney, diners, grocery shoppers, park walkers, clinic nurse) reacts naturally when Miguel talks to thin air."
+  ],
+  "beats": [
+    { "id": "b01_rain_shed", "part": 1, "tApprox": "0:15", "set": "waiting_shed", "weather": "rain", "title": "Rainy Waiting Shed — Sharing the Umbrella", "mustBeVisible": "Miguel holding open umbrella over wet Ella under a Philippine jeepney waiting shed, falling rain sheets, wet asphalt puddles, glowing sari-sari store & passing commuters." },
+    { "id": "b02_sunny_coffee", "part": 1, "tApprox": "1:05", "set": "waiting_shed", "weather": "clear_morning", "title": "Next Morning — Ella With Coffee at Waiting Shed", "mustBeVisible": "Bright morning sun on the same waiting shed, Ella seated with takeaway coffee cup smiling as Miguel walks up, dry street with tricycle & morning commuters." },
+    { "id": "b03_bistro_promise", "part": 1, "tApprox": "2:25", "set": "filipino_bistro", "weather": "evening_interior", "title": "Bistro Dinner — 'Kahit Anong Mangyari, Ikaw Lang'", "mustBeVisible": "Intimate warm Filipino bistro table with pendant glow, plates/drinks, menu board, ceiling fan, neighboring diners, Miguel & Ella leaning close promising forever." },
+    { "id": "b04_sala_tampuhan", "part": 1, "tApprox": "3:55", "set": "living_room", "weather": "evening_interior", "title": "Home Sala — Late Home Tampuhan on Sofa", "mustBeVisible": "Cozy home sala with wide framing (zero occlusion), TV glow, warm lamp, Ella pouting on sofa and Miguel sitting beside her apologizing." },
+    { "id": "b05_grocery_stranger", "part": 2, "tApprox": "5:45", "set": "grocery_aisle", "weather": "day_interior", "title": "Grocery Aisle — 'Anak, May Kausap Ka Ba?'", "mustBeVisible": "Stocked grocery aisle, Miguel smiling toward empty space next to him while elderly Aling Nena stares in confusion and nearby shoppers glance over." },
+    { "id": "b06_bedroom_empty", "part": 2, "tApprox": "7:10", "set": "bedroom", "weather": "evening_interior", "title": "Bedroom Argument — Nanay Sees Empty Room", "mustBeVisible": "Golden R4 bedroom with curtained window & warm lamp, Nanay Rosa looking shocked from doorway at Miguel arguing toward an empty bedside." },
+    { "id": "b07_park_reveal", "part": 2, "tApprox": "8:30", "set": "plaza_fountain", "weather": "sunny_afternoon", "title": "Park Bench Reveal — Kid & Nanay Confrontation (Ella Fades)", "mustBeVisible": "Sunny park plaza with fountain & trees, kid pointing at the empty bench space beside Miguel as translucent Ella fades smoothly toward 0% opacity while Nanay rushes in." },
+    { "id": "b08_clinic_truth", "part": 3, "tApprox": "10:05", "set": "consultation_room", "weather": "clinical_day", "title": "Hospital Consultation — Doctor Explains the Truth", "mustBeVisible": "Cool teal clinical consultation room with diplomas, clock & clipboard, Dr. Reyes speaking gently across the desk as Miguel bows his head in quiet tears." },
+    { "id": "b09_sala_goodbye", "part": 3, "tApprox": "12:15", "set": "living_room", "weather": "night_quiet", "title": "Quiet Night Sala — Letting Ella's Voice Go", "mustBeVisible": "Dimly lit peaceful evening sala, Miguel seated alone with hand on chest, faint translucent memory silhouette of Ella gently fading as he chooses the real world." },
+    { "id": "b10_golden_healing", "part": 3, "tApprox": "13:55", "set": "waiting_shed", "weather": "golden_sunset", "title": "Golden Sunset Street — Helping the Child & Looking Up", "mustBeVisible": "Warm golden-hour Filipino street near the waiting shed, Miguel handing dropped notebooks back to Toto, smiling upward into the sunset sky surrounded by lively neighborhood life." }
+  ],
+  "needsList": {
+    "EXPLICIT": [
+      { "item": "Filipino Jeepney Waiting Shed", "rung": "Rung 3 + Rung 1 (NEW reusable sets/waitingShed.mjs)", "category": "Exteriors" },
+      { "item": "Falling Rain, Wet Asphalt & Puddles", "rung": "Rung 3 (NEW reusable story/modules/weather.mjs)", "category": "Weather (NEW CATEGORY)" },
+      { "item": "Umbrella Prop", "rung": "Rung 3 (NEW prop in waitingShed.mjs)", "category": "Props" },
+      { "item": "Takeaway Coffee Cup", "rung": "Rung 3 (NEW prop in waitingShed.mjs)", "category": "Props" },
+      { "item": "Intimate Filipino Bistro / Restaurant", "rung": "Rung 3 + Rung 1 (NEW reusable sets/filipinoBistro.mjs)", "category": "Interiors" },
+      { "item": "Home Sala with Sofa & TV", "rung": "Rung 1 Reuse (sets/livingRoom.mjs)", "category": "Interiors" },
+      { "item": "Grocery Store Aisle", "rung": "Rung 1 Reuse (sets/groceryAisle.mjs)", "category": "Interiors" },
+      { "item": "Miguel's Bedroom", "rung": "Rung 1 Reuse (Golden R4 sets/bedroom.mjs)", "category": "Interiors" },
+      { "item": "Sunny Park with Bench & Trees", "rung": "Rung 1 Reuse (sets/plazaFountain.mjs)", "category": "Exteriors" },
+      { "item": "Hospital Consultation Room", "rung": "Rung 1 Reuse (sets/consultationRoom.mjs)", "category": "Interiors" },
+      { "item": "Dropped School Notebooks", "rung": "Rung 3 (NEW prop in waitingShed.mjs)", "category": "Props" }
+    ],
+    "IMPLIED": [
+      { "item": "Wet asphalt specular reflection & rain splashes in puddles", "rung": "Rung 3 (weather.mjs)" },
+      { "item": "Sari-sari store & streetlights across the street from waiting shed", "rung": "Rung 3 (waitingShed.mjs)" },
+      { "item": "Spinning ceiling fan, plates, cutlery & menu board in bistro", "rung": "Rung 3 (filipinoBistro.mjs)" },
+      { "item": "Smooth opacity fade-out for Ella during reality reveals", "rung": "Rung 3 (scene opacity controller)" },
+      { "item": "Passing Philippine tricycle / jeepney traffic on street", "rung": "Rung 3 (waitingShed.mjs)" },
+      { "item": "Medical clipboard on clinic desk", "rung": "Rung 1 Reuse (consultationRoom.mjs)" }
+    ],
+    "AMBIENT": [
+      { "item": "Drifting rain clouds / golden sunset clouds", "rung": "Rung 1 Reuse" },
+      { "item": "Swaying street/park trees & potted bistro plants", "rung": "Rung 1 Reuse" },
+      { "item": "Warm flickering streetlamp & sari-sari store practical glow", "rung": "Rung 3" },
+      { "item": "Spinning bistro ceiling fan & subtle steam above dinner plates", "rung": "Rung 3" },
+      { "item": "Park fountain water shimmer & dust motes in interiors", "rung": "Rung 1 Reuse" },
+      { "item": "Background Filipino street commuters, diners, shoppers, park walkers", "rung": "Rung 1 Reuse (Styx actors)" }
+    ],
+    "CAST": [
+      { "id": "miguel", "role": "Protagonist (27, Office Worker)", "status": "NEW — registered in cast/REGISTRY.md" },
+      { "id": "ella", "role": "Imagined Girlfriend (25, Ethereal Warm Presence)", "status": "NEW — registered in cast/REGISTRY.md" },
+      { "id": "nanay", "role": "Nanay Rosa (56, Miguel's Mother)", "status": "NEW — registered in cast/REGISTRY.md" },
+      { "id": "lolagrocery", "role": "Aling Nena (68, Curious Grocery Shopper)", "status": "NEW — registered in cast/REGISTRY.md" },
+      { "id": "batapark", "role": "Toto (8, Candid Park Kid / Dropped-Notebooks Kid)", "status": "NEW — registered in cast/REGISTRY.md" },
+      { "id": "doktor", "role": "Dr. Reyes (44, Hospital Psychiatrist)", "status": "NEW — registered in cast/REGISTRY.md" },
+      { "id": "extras", "role": "6–8 distinct background Filipino commuters, diners, shoppers & park walkers", "status": "NEW variants (low-sat, no duplicates)" }
+    ]
+  },
+  "assumptions": [
+    "No single-episode full video render yet (review package only: 10-beat contact sheet, Basic vs Enhanced comparisons, two 3s key-moment clips, full metrics & Confidence Report).",
+    "Reuses our approved Golden R4 Bedroom, Living Room, Grocery Aisle, Plaza Fountain, and Consultation Room sets alongside two brand-new Philippine sets (waitingShed.mjs, filipinoBistro.mjs) and a brand-new reusable weather.mjs module (rain + puddles + wet ground).",
+    "Ella's disappearance uses smooth opacity fade (1.0 -> 0.0) per your earlier feedback — zero fairy/sparkle particles.",
+    "Narrator vs dialogue lip-sync rules (closed mouth on narrator, live lip-sync only on quoted character dialogue) will be wired in full production render after review approval."
+  ]
+}

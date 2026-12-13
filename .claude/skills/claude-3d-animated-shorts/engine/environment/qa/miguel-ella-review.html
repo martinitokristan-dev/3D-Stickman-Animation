@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>Review Package — Hanggang Sa Isip Ko, Ikaw Ay Akin (Parts 1–3)</title>
+  <style>html, body { margin: 0; background: #10141d; overflow: hidden; }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+        "postprocessing": "/node_modules/postprocessing/build/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'three';
+    import { makeEpisodePost } from '/post.js';
+    import { createStyxActor, defineStyxCharacter, updateStyxCharacters } from '/styx/characters.mjs';
+    import { buildWaitingShed } from '../sets/waitingShed.mjs';
+    import { buildFilipinoBistro } from '../sets/filipinoBistro.mjs';
+    import { buildLivingRoom } from '../sets/livingRoom.mjs';
+    import { buildGroceryAisle } from '../sets/groceryAisle.mjs';
+    import { buildBedroom } from '../sets/bedroom.mjs';
+    import { buildPlazaFountain } from '../sets/plazaFountain.mjs';
+    import { buildConsultationRoom } from '../sets/consultationRoom.mjs';
+    import { NOINK_LAYER } from '../config.mjs';
+
+    const q = new URLSearchParams(location.search);
+    const W = Number(q.get('w')) || 1080, H = Number(q.get('h')) || 1920;
+
+    const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true, powerPreference: 'high-performance' });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.toneMappingExposure = 1.02;
+    renderer.setSize(W, H, false);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(44, W / H, 0.1, 180);
+    camera.layers.enable(NOINK_LAYER);
+
+    // Register 6 NEW Story Cast + 4 Distinct Background Extras (all off-white faces, unique silhouettes & palettes)
+    const MIGUEL = defineStyxCharacter('miguel', {
+      base: 'youngman',
+      look: {
+        skin: '#fdf9f6', hair: '#261e1a', hairStyle: 'part', hat: null,
+        outfit: 'vest', main: '#3b6ea5', second: '#e8edf2', accent: '#2c4c70', pants: '#34383d',
+        scale: 0.98, wide: 0.96, shoe: '#4a3728',
+      },
+    });
+    const ELLA = defineStyxCharacter('ella', {
+      base: 'woman',
+      look: {
+        skin: '#fdf9f6', hair: '#4e3226', hairStyle: 'bob', hat: null,
+        outfit: 'dress', main: '#d96b7c', second: '#f7e6e0', accent: '#c9a058',
+        scale: 0.93, wide: 0.88, shoe: '#5c3c36',
+      },
+    });
+    const NANAY = defineStyxCharacter('nanay', {
+      base: 'woman',
+      look: {
+        skin: '#fdf9f6', hair: '#6b6662', hairStyle: 'bun', hat: null, glasses: true,
+        outfit: 'dress', main: '#4d7c73', second: '#ece5d6', accent: '#8c6e4e',
+        scale: 0.91, wide: 1.06, shoe: '#4d3b2e',
+      },
+    });
+    const LOLA = defineStyxCharacter('lolagrocery', {
+      base: 'woman',
+      look: {
+        skin: '#fdf9f6', hair: '#d4d0c8', hairStyle: 'bun', hat: null, glasses: true,
+        outfit: 'dress', main: '#7d5a82', second: '#f0e8f2', accent: '#c4a668',
+        scale: 0.86, wide: 0.98, shoe: '#3d3330',
+      },
+    });
+    const BATA = defineStyxCharacter('batapark', {
+      base: 'kid',
+      look: {
+        skin: '#fdf9f6', hair: '#362820', hairStyle: 'curly', hat: 'cap', hatCol: '#d99e2b',
+        outfit: 'vest', main: '#3b8c5a', second: '#3b8c5a', accent: '#d99e2b', pants: '#3a5778',
+        scale: 0.68, headK: 1.08, wide: 0.92, shoe: '#8c3d35',
+      },
+    });
+    const DOKTOR = defineStyxCharacter('doktor', {
+      base: 'banker',
+      look: {
+        skin: '#fdf9f6', hair: '#2d3036', hairStyle: 'part', hat: null, glasses: true,
+        outfit: 'suit', main: '#f2f5f7', second: '#3a668c', accent: '#284561', pants: '#353d47',
+        scale: 1.04, wide: 1.02, shoe: '#262320',
+      },
+    });
+    const EX1 = defineStyxCharacter('filcom1', {
+      base: 'youngman',
+      look: { skin: '#fdf9f6', hair: '#2e2a28', hairStyle: 'slick', hat: 'cap', hatCol: '#5c6b78', outfit: 'vest', main: '#7d8a80', second: '#d8d4cc', pants: '#454a50', scale: 0.96, shoe: '#383430' },
+    });
+    const EX2 = defineStyxCharacter('filcom2', {
+      base: 'woman',
+      look: { skin: '#fdf9f6', hair: '#3d2d24', hairStyle: 'bob', hat: null, outfit: 'dress', main: '#9e8470', second: '#e8e0d5', accent: '#7a6858', scale: 0.90, shoe: '#453a34' },
+    });
+    const EX3 = defineStyxCharacter('filcom3', {
+      base: 'youngman',
+      look: { skin: '#fdf9f6', hair: '#24201e', hairStyle: 'part', hat: null, outfit: 'vest', main: '#6b7585', second: '#d6d2ca', pants: '#3b4046', scale: 1.00, shoe: '#332f2c' },
+    });
+    const EX4 = defineStyxCharacter('filcom4', {
+      base: 'woman',
+      look: { skin: '#fdf9f6', hair: '#4a3d36', hairStyle: 'bun', hat: null, outfit: 'dress', main: '#7a8a78', second: '#e2ded6', accent: '#687566', scale: 0.92, shoe: '#3e3834' },
+    });
+
+    const post = makeEpisodePost(renderer, scene, camera);
+    post.bloomPass.strength = 0.14;
+    post.bloomPass.threshold = 1.42;
+
+    let currentSet = null;
+    let activeActors = [];
+
+    let clonedFadeMats = [];
+    function clearFadeClones() {
+      for (const { mesh, orig } of clonedFadeMats) {
+        if (mesh.material && mesh.material !== orig) mesh.material.dispose();
+        mesh.material = orig;
+      }
+      clonedFadeMats = [];
+    }
+
+    function clearScene() {
+      clearFadeClones();
+      for (const a of activeActors) a.dispose();
+      activeActors = [];
+      if (currentSet) {
+        scene.remove(currentSet);
+        currentSet.userData?.dispose?.();
+        currentSet = null;
+      }
+      scene.fog = null;
+      scene.environment = null;
+    }
+
+    // Safe per-actor opacity fade: clones ONLY Ella's material so Styx's shared materials are NEVER mutated!
+    function setActorOpacity(actor, alpha) {
+      actor.object.traverse((o) => {
+        if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+        const orig = o.material;
+        const cloned = orig.clone();
+        cloned.transparent = true;
+        cloned.opacity = alpha;
+        cloned.depthWrite = alpha > 0.85;
+        o.material = cloned;
+        clonedFadeMats.push({ mesh: o, orig });
+      });
+    }
+
+    function buildByName(name, enhanced, mode) {
+      if (name === 'waiting_shed') return buildWaitingShed({ enhanced, mode });
+      if (name === 'filipino_bistro') return buildFilipinoBistro({ enhanced });
+      if (name === 'living_room') return buildLivingRoom({ enhanced });
+      if (name === 'grocery_aisle') return buildGroceryAisle({ enhanced });
+      if (name === 'bedroom') return buildBedroom({ enhanced });
+      if (name === 'plaza_fountain') return buildPlazaFountain({ enhanced });
+      if (name === 'consultation_room') return buildConsultationRoom({ enhanced });
+      throw new Error('Unknown set: ' + name);
+    }
+
+    // 10-Beat Scene Definitions (Parts 1–3) — Script-Accurate Seating + Physical propAnchor IK!
+    const BEATS = {
+      b01_rain_shed: {
+        set: 'waiting_shed', mode: 'rain', cam: [0.45, 1.65, 5.75], look: [0.0, 1.25, -0.6],
+        grade: { warm: 0.02, teal: 0.12, sat: 1.08, con: 1.05, exp: 1.12 },
+        actors: [
+          // Miguel stands next to Ella, RIGHT HAND physically gripping umbrella handle via propAnchor IK!
+          { who: MIGUEL, p: [-0.42, 0.02, 0.08], act: 'idle', expr: 'happy', holdProp: 'umbrella' },
+          { who: ELLA, p: [0.44, 0.02, -0.02], act: 'cross', expr: 'happy' },
+          { who: EX1, p: [-3.2, 0.02, -0.8], act: 'idle', expr: 'neutral' },
+          { who: EX2, p: [2.9, 0.02, -1.2], act: 'walk', expr: 'neutral' },
+          { who: EX3, p: [-4.2, 0.02, -10.8], act: 'idle', expr: 'neutral' },
+          { who: EX4, p: [3.6, 0.02, -10.8], act: 'walk', expr: 'neutral' },
+        ],
+      },
+      b02_sunny_coffee: {
+        set: 'waiting_shed', mode: 'clear_morning', cam: [0.45, 1.65, 5.55], look: [0.0, 1.22, -0.6],
+        grade: { warm: 0.10, teal: 0.0, sat: 1.12, con: 1.05, exp: 1.06 },
+        actors: [
+          { who: MIGUEL, p: [-0.66, 0.02, 0.18], act: 'wave', expr: 'happy' },
+          // Ella SEATED on the waiting shed bench (act: 'sit') holding warm takeaway coffee cup via propAnchor IK!
+          { who: ELLA, p: [0.48, 0.22, -0.68], act: 'sit', expr: 'grin', holdProp: 'coffee' },
+          { who: EX1, p: [-3.1, 0.02, -0.9], act: 'walk', expr: 'neutral' },
+          { who: EX2, p: [3.2, 0.02, -1.0], act: 'idle', expr: 'neutral' },
+          { who: EX3, p: [-4.0, 0.02, -10.8], act: 'idle', expr: 'neutral' },
+          { who: EX4, p: [2.4, 0.02, -10.8], act: 'walk', expr: 'neutral' },
+        ],
+      },
+      b03_bistro_promise: {
+        set: 'filipino_bistro', mode: 'evening', cam: [0.0, 1.65, 4.35], look: [0.0, 1.08, -0.15],
+        grade: { warm: 0.14, teal: 0.0, sat: 1.10, con: 1.06, exp: 1.08 },
+        actors: [
+          // Miguel & Ella SEATED on the bistro chairs across the checkered dinner table (act: 'sit', reaching hands across table!)
+          { who: MIGUEL, p: [-0.88, 0.20, 0.02], act: 'sit', expr: 'happy', tableReach: [ -0.12, 0.86, 0.02 ] },
+          { who: ELLA, p: [0.88, 0.20, 0.02], act: 'sit', expr: 'grin', tableReach: [ 0.12, 0.86, 0.02 ] },
+          { who: EX1, p: [-2.45, 0.20, -1.65], act: 'sit', expr: 'neutral' },
+          { who: EX2, p: [-1.55, 0.20, -1.65], act: 'sit', expr: 'happy' },
+        ],
+      },
+      b04_sala_tampuhan: {
+        set: 'living_room', mode: 'evening', cam: [0.0, 1.55, 3.85], look: [0.0, 1.05, -0.8],
+        grade: { warm: 0.10, teal: 0.0, sat: 1.06, con: 1.05, exp: 1.08 },
+        actors: [
+          // Both Miguel & Ella SEATED on the living room sofa cushions ("nakaupo sa sofa at nakasimangot")!
+          { who: MIGUEL, p: [-0.45, 0.22, -1.38], act: 'sit', expr: 'worried' },
+          { who: ELLA, p: [0.48, 0.22, -1.38], act: 'sit', expr: 'sad' },
+          { who: EX1, p: [-2.6, 0.0, -2.5], act: 'walk', expr: 'neutral' },
+        ],
+      },
+      b05_grocery_stranger: {
+        set: 'grocery_aisle', mode: 'day', cam: [0.0, 1.55, 3.9], look: [0.0, 1.10, -0.8],
+        grade: { warm: 0.02, teal: 0.04, sat: 1.08, con: 1.05, exp: 1.06 },
+        actors: [
+          { who: MIGUEL, p: [-0.45, 0.0, -0.35], act: 'talk', expr: 'happy' },
+          { who: LOLA, p: [0.68, 0.0, -0.25], act: 'think', expr: 'surprised' },
+          { who: EX1, p: [-0.65, 0.0, -3.2], act: 'idle', expr: 'neutral' },
+          { who: EX2, p: [0.58, 0.0, -4.4], act: 'walk', expr: 'neutral' },
+          { who: EX3, p: [-0.55, 0.0, -5.2], act: 'idle', expr: 'neutral' },
+        ],
+      },
+      b06_bedroom_empty: {
+        set: 'bedroom', mode: 'evening', cam: [0.15, 1.52, 3.45], look: [0.0, 1.05, -0.5],
+        grade: { warm: 0.06, teal: 0.04, sat: 1.06, con: 1.06, exp: 1.12 },
+        actors: [
+          { who: MIGUEL, p: [-0.45, 0.0, 0.15], act: 'point', expr: 'angry' },
+          { who: NANAY, p: [0.65, 0.0, 0.35], act: 'open', expr: 'worried' },
+        ],
+      },
+      b07_park_reveal: {
+        set: 'plaza_fountain', mode: 'sunny', cam: [0.05, 1.55, 5.1], look: [0.0, 1.02, -0.6],
+        grade: { warm: 0.08, teal: 0.0, sat: 1.12, con: 1.06, exp: 1.02 },
+        addParkBench: true,
+        actors: [
+          // Miguel & fading Ella SEATED on the wooden park bench ("naupo sa isang bench") while Toto points!
+          { who: MIGUEL, p: [-0.45, 0.22, 0.05], act: 'sit', expr: 'surprised' },
+          { who: ELLA, p: [0.22, 0.22, 0.05], act: 'sit', expr: 'sad', opacity: 0.34 },
+          { who: BATA, p: [0.85, 0.0, 0.55], act: 'point', expr: 'surprised' },
+          { who: NANAY, p: [-1.18, 0.0, -0.45], act: 'walk', expr: 'worried' },
+          { who: EX1, p: [-3.4, 0.0, -3.8], act: 'walk', expr: 'neutral' },
+          { who: EX2, p: [3.2, 0.0, -4.2], act: 'idle', expr: 'neutral' },
+          { who: EX3, p: [-1.8, 0.0, -6.5], act: 'walk', expr: 'neutral' },
+          { who: EX4, p: [2.2, 0.0, -6.2], act: 'idle', expr: 'neutral' },
+        ],
+      },
+      b08_clinic_truth: {
+        set: 'consultation_room', mode: 'clinical', cam: [0.0, 1.55, 3.6], look: [0.0, 1.08, -0.5],
+        grade: { warm: 0.0, teal: 0.16, sat: 1.04, con: 1.06, exp: 1.06 },
+        actors: [
+          { who: MIGUEL, p: [-0.55, 0.20, 0.25], act: 'sit', expr: 'sad' },
+          { who: DOKTOR, p: [0.62, 0.20, -0.25], act: 'sit', expr: 'neutral' },
+          { who: NANAY, p: [-1.20, 0.0, 0.35], act: 'idle', expr: 'worried' },
+        ],
+      },
+      b09_sala_goodbye: {
+        set: 'living_room', mode: 'night', cam: [0.0, 1.52, 3.7], look: [0.0, 1.02, -0.8],
+        grade: { warm: 0.06, teal: 0.10, sat: 1.02, con: 1.06, exp: 1.02 },
+        actors: [
+          // Miguel SEATED alone on the sala sofa ("habang nakaupo siya sa kanilang sala") as faint Ella fades!
+          { who: MIGUEL, p: [-0.32, 0.22, -1.38], act: 'sit', expr: 'sad' },
+          { who: ELLA, p: [0.52, 0.22, -1.38], act: 'sit', expr: 'happy', opacity: 0.24 },
+        ],
+      },
+      b10_golden_healing: {
+        set: 'waiting_shed', mode: 'golden_sunset', cam: [0.45, 1.65, 5.75], look: [0.0, 1.25, -0.6],
+        grade: { warm: 0.16, teal: 0.0, sat: 1.14, con: 1.06, exp: 1.08 },
+        actors: [
+          { who: MIGUEL, p: [-0.42, 0.02, 0.25], act: 'present', expr: 'happy' },
+          { who: BATA, p: [0.48, 0.02, 0.35], act: 'cheer', expr: 'grin' },
+          { who: EX1, p: [-3.0, 0.02, -0.8], act: 'walk', expr: 'neutral' },
+          { who: EX2, p: [2.8, 0.02, -1.0], act: 'idle', expr: 'happy' },
+          { who: EX3, p: [-4.1, 0.02, -10.8], act: 'walk', expr: 'neutral' },
+          { who: EX4, p: [3.2, 0.02, -10.8], act: 'idle', expr: 'neutral' },
+        ],
+      },
+    };
+
+    function measureAllGates() {
+      const sw = 270, sh = 480;
+      const c2d = document.createElement('canvas');
+      c2d.width = sw; c2d.height = sh;
+      const ctx = c2d.getContext('2d', { willReadFrequently: true });
+      ctx.drawImage(renderer.domElement, 0, 0, W, H, 0, 0, sw, sh);
+      const data = ctx.getImageData(0, 0, sw, sh).data;
+      const total = sw * sh;
+      const luma = new Float32Array(total);
+      let sumL = 0, sumL2 = 0, nearBlack = 0, nearWhiteExcl = 0, sumSat = 0;
+      let charSumL = 0, charCount = 0;
+      const hueBins = new Uint32Array(12);
+
+      for (let y = 0; y < sh; y++) {
+        for (let x = 0; x < sw; x++) {
+          const idx = y * sw + x, i = idx * 4;
+          const r = data[i] / 255, g = data[i + 1] / 255, b = data[i + 2] / 255;
+          const l = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+          luma[idx] = l;
+          sumL += l; sumL2 += l * l;
+          if (l < 0.03) nearBlack++;
+          if (y > sh * 0.28 && l > 0.98) nearWhiteExcl++;
+          if (y >= sh * 0.30 && y <= sh * 0.72 && x >= sw * 0.16 && x <= sw * 0.84) {
+            charSumL += l; charCount++;
+          }
+          const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+          const sat = mx > 1e-4 ? d / mx : 0;
+          sumSat += sat;
+          if (sat > 0.18 && l > 0.08 && l < 0.94) {
+            let h = 0;
+            if (d > 1e-4) {
+              if (mx === r) h = ((g - b) / d + (g < b ? 6 : 0)) / 6;
+              else if (mx === g) h = ((b - r) / d + 2) / 6;
+              else h = ((r - g) / d + 4) / 6;
+            }
+            hueBins[Math.min(11, Math.floor(h * 12))]++;
+          }
+        }
+      }
+      // Flat-color block ratio (8x8 blocks with local luma stdDev < 0.006, excluding sky/lamps)
+      let flatBlocks = 0, totalBlocks = 0;
+      for (let by = Math.floor(sh * 0.25); by <= sh - 8; by += 8) {
+        for (let bx = 0; bx <= sw - 8; bx += 8) {
+          let s1 = 0, s2 = 0;
+          for (let dy = 0; dy < 8; dy++) for (let dx = 0; dx < 8; dx++) {
+            const v = luma[(by + dy) * sw + (bx + dx)];
+            s1 += v; s2 += v * v;
+          }
+          const m = s1 / 64, sd = Math.sqrt(Math.max(0, s2 / 64 - m * m));
+          if (sd < 0.006) flatBlocks++;
+          totalBlocks++;
+        }
+      }
+      const meanL = sumL / total;
+      const stdL = Math.sqrt(Math.max(0, sumL2 / total - meanL * meanL));
+      let hues = 0;
+      for (let k = 0; k < 12; k++) if (hueBins[k] > total * 0.012) hues++;
+      return {
+        avgLumaPct: +(meanL * 100).toFixed(1),
+        charZonePct: +((charSumL / Math.max(1, charCount)) * 100).toFixed(1),
+        nearBlackPct: +((nearBlack / total) * 100).toFixed(2),
+        nearWhiteExclPct: +((nearWhiteExcl / total) * 100).toFixed(2),
+        lumaStdDev: +stdL.toFixed(3),
+        meanSatPct: +((sumSat / total) * 100).toFixed(1),
+        flatBlockRatioPct: +((flatBlocks / Math.max(1, totalBlocks)) * 100).toFixed(1),
+        distinctHueFamilies: hues,
+      };
+    }
+
+    function countTris() {
+      let tris = 0;
+      scene.traverse((o) => {
+        if (!o.isMesh || !o.visible || !o.geometry) return;
+        const g = o.geometry;
+        tris += g.index ? g.index.count / 3 : (g.attributes.position?.count || 0) / 3;
+      });
+      return Math.round(tris);
+    }
+
+    window.loadBeat = async (beatId, { enhanced = true, withActors = true } = {}) => {
+      clearScene();
+      const spec = BEATS[beatId];
+      currentSet = buildByName(spec.set, enhanced, spec.mode);
+      scene.add(currentSet);
+      await currentSet.userData?.ready;
+
+      post.grade.uniforms.uWarm.value = spec.grade.warm;
+      post.grade.uniforms.uTeal.value = spec.grade.teal;
+      post.grade.uniforms.uSat.value = enhanced ? spec.grade.sat : 1.0;
+      post.grade.uniforms.uCon.value = spec.grade.con;
+      renderer.toneMappingExposure = spec.grade.exp;
+
+      camera.position.set(...spec.cam);
+      camera.lookAt(...spec.look);
+      camera.updateMatrixWorld(true);
+
+      if (spec.addParkBench) {
+        const bg = new THREE.Group();
+        const bWood = new THREE.MeshStandardMaterial({ color: '#9c6a3e', roughness: 0.62 });
+        const bLeg = new THREE.MeshStandardMaterial({ color: '#3b4046', roughness: 0.5, metalness: 0.4 });
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.07, 0.50), bWood);
+        seat.position.set(-0.10, 0.46, 0.02); seat.layers.set(NOINK_LAYER); bg.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.42, 0.06), bWood);
+        back.position.set(-0.10, 0.72, -0.22); back.rotation.x = -0.14; back.layers.set(NOINK_LAYER); bg.add(back);
+        for (const lx of [-0.78, 0.58]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.46, 0.44), bLeg);
+          leg.position.set(lx, 0.23, 0.02); leg.layers.set(NOINK_LAYER); bg.add(leg);
+        }
+        currentSet.add(bg);
+      }
+
+      if (withActors) {
+        for (const aSpec of spec.actors) {
+          const a = createStyxActor(scene, { who: aSpec.who, p: [...aSpec.p], act: aSpec.act, expr: aSpec.expr });
+          a._customOpacity = aSpec.opacity ?? 1.0;
+          a._holdProp = aSpec.holdProp || null;
+          a._tableReach = aSpec.tableReach || null;
+          activeActors.push(a);
+        }
+      }
+      return { beatId, set: spec.set, tris: countTris() };
+    };
+
+    function applyActorPropAnchors() {
+      for (const a of activeActors) {
+        if (a._holdProp === 'umbrella' && currentSet?.userData?.getUmbrellaGripWorld) {
+          a.state.propAnchor = { pos: currentSet.userData.getUmbrellaGripWorld(), gripOffset: [0, 0, 0], hand: 'right', handPose: 'fist', weight: 1.0 };
+        } else if (a._holdProp === 'coffee' && currentSet?.userData?.getCoffeeGripWorld) {
+          a.state.propAnchor = { pos: currentSet.userData.getCoffeeGripWorld(), gripOffset: [0, 0, 0], hand: 'left', handPose: 'fist', weight: 1.0 };
+        } else if (a._tableReach) {
+          const isLeft = a.state.p[0] < 0;
+          a.state.propAnchor = { pos: a._tableReach, gripOffset: [0, 0, 0], hand: isLeft ? 'right' : 'left', handPose: 'open', weight: 0.95 };
+        }
+      }
+    }
+
+    window.renderBeatFrame = (t = 1.5, ellaFadeOverride = null) => {
+      clearFadeClones();
+      currentSet?.userData?.update?.(t);
+      applyActorPropAnchors();
+      updateStyxCharacters(scene, camera, t, 'day', 0);
+      for (const a of activeActors) {
+        const op = (ellaFadeOverride !== null && a.state.who === ELLA) ? ellaFadeOverride : a._customOpacity;
+        if (op < 0.99) setActorOpacity(a, op);
+      }
+      post.render(t);
+      clearFadeClones();
+      return {
+        png: renderer.domElement.toDataURL('image/png'),
+        gates: measureAllGates(),
+        tris: countTris(),
+      };
+    };
+
+    window.renderBeatJpeg = (t = 1.5, ellaFadeOverride = null) => {
+      clearFadeClones();
+      currentSet?.userData?.update?.(t);
+      applyActorPropAnchors();
+      updateStyxCharacters(scene, camera, t, 'day', 0);
+      for (const a of activeActors) {
+        const op = (ellaFadeOverride !== null && a.state.who === ELLA) ? ellaFadeOverride : a._customOpacity;
+        if (op < 0.99) setActorOpacity(a, op);
+      }
+      post.render(t);
+      clearFadeClones();
+      return renderer.domElement.toDataURL('image/jpeg', 0.93);
+    };
+
+    window.checkDisposeLeaks = async () => {
+      clearScene();
+      const beforeG = renderer.info.memory.geometries;
+      const beforeT = renderer.info.memory.textures;
+      await window.loadBeat('b01_rain_shed', { enhanced: true, withActors: false });
+      window.renderBeatFrame(1.0);
+      clearScene();
+      return {
+        leakedGeometries: renderer.info.memory.geometries - beforeG,
+        leakedTextures: renderer.info.memory.textures - beforeT,
+      };
+    };
+
+    window.ready = true;
+  </script>
+</body>
+</html>
