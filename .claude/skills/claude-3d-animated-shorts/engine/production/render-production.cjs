@@ -7,6 +7,7 @@ const { spawnSync } = require('node:child_process');
 const { frameSelection, dimensions } = require('./render-utils.cjs');
 const { run, inspectMedia } = require('./qa.cjs');
 const { engine, mount, outsideRepository, productionHome, fileWithin } = require('./workspace.cjs');
+const { renderProductionNvenc } = require('./render-nvenc-pipe.cjs');
 
 const excluded = new Set(['out', 'renders', 'node_modules', '.git', '.frame-cache']);
 
@@ -34,6 +35,7 @@ async function main() {
     allowPositionals: true,
     options: {
       preview: { type: 'boolean' }, quality: { type: 'string' },
+      tier: { type: 'string' }, nvenc: { type: 'boolean' }, legacy: { type: 'boolean' },
       shots: { type: 'string' }, audio: { type: 'string' }, hardware: { type: 'boolean' }, validate: { type: 'boolean' },
     },
   });
@@ -70,6 +72,37 @@ async function main() {
   if (!crf) throw new Error('Unknown encoding quality ' + quality);
   const [width, height] = dimensions(plan.width, plan.height, values.preview);
   const selected = frameSelection(plan.shots, values.shots?.split(',').map(id => id.trim()).filter(Boolean) || []);
+  // Fast NVENC raw gl.readPixels pipe path (opt-in via --nvenc or --tier draft|standard|hero; --legacy forces old JPEG cache path)
+  const useNvenc = !values.legacy && (values.nvenc || Boolean(values.tier)) && !selected.length;
+  if (useNvenc) {
+    fs.mkdirSync(path.dirname(output), { recursive: true });
+    const temporary = output + '.' + process.pid + '.tmp.mp4';
+    const pageRelUrl = mount + '/' + path.relative(episode, page).split(path.sep).map(encodeURIComponent).join('/');
+    try {
+      const stats = await renderProductionNvenc({
+        episodeRoot: episode,
+        pageRelUrl,
+        width,
+        height,
+        fps: plan.fps,
+        totalFrames,
+        duration: plan.duration,
+        audioPath: audio || null,
+        outputMp4: temporary,
+        tier: values.tier || (values.preview ? 'draft' : 'standard'),
+      });
+      const report = inspectMedia(temporary, plan, { preview: values.preview, audioExpected: Boolean(audio) });
+      if (!report.ok) throw new Error(report.errors.join('\n'));
+      fs.renameSync(temporary, output);
+      fs.writeFileSync(output + '.qa.json', JSON.stringify({ ...report, nvencStats: stats }, null, 2) + '\n');
+      console.log(`${output} · ${report.decodedFrames} frames · ${report.duration}s · NVENC ${stats.tier} (${stats.avgMsPerFrame} ms/f)`);
+      for (const warning of report.warnings) console.warn(warning);
+      return;
+    } finally {
+      fs.rmSync(temporary, { force: true });
+    }
+  }
+
   const hash = createHash('sha256').update(source).update(JSON.stringify([width, height, process.env.CHROME, process.env.LOOK, process.env.STYLE, process.env.XQ]));
   hashSources(hash, engine);
   hashSources(hash, episode);
