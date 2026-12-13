@@ -42,8 +42,9 @@ Before planning, building, or fixing any story or set:
 
 ## Section 5 — Pre-Flight Verification & Review Package
 Before reporting any completed scene, set, or fix:
-1. **Run the full Pre-flight Checklist in `docs/FAILURES_AND_LESSONS.md`** and verify every automated gate passes (or explicitly flag any borderline/failing item).
-2. **Deliver the Review Package:**
+1. **Run `node tools/motion-lint.mjs`** before any report AND after any change to `kit.mjs`, `characters.mjs`, or `styx-motion.mjs` (must exit `0` with 100% PASS).
+2. **Run the full Pre-flight Checklist in `docs/FAILURES_AND_LESSONS.md`** and verify every automated gate passes (or explicitly flag any borderline/failing item).
+3. **Deliver the Review Package:**
    - Key-moment stills & clip(s) at `1080×1920`
    - All numeric QA gates (standard environment gates + domain-specific physics/framing/flicker/determinism checks)
    - Updated **Confidence Report** (strong vs approximate areas with evidence)

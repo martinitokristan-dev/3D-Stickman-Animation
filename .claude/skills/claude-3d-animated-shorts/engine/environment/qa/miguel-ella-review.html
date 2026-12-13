@@ -473,6 +473,15 @@
       };
     };
 
+    window.renderPlazaPavingCloseup = async () => {
+      await window.loadBeat('b07_park_reveal', { enhanced: true, withActors: false });
+      camera.position.set(0.0, 1.35, 2.8);
+      camera.lookAt(0.0, 0.0, 0.8);
+      camera.updateMatrixWorld(true);
+      const res = window.renderBeatFrame(1.0);
+      return { png: res.png, textureName: 'plaza_stone_brick_paver_albedo + plaza_stone_brick_paver_bump (10x10 repeats over 14m = 1.4m/tile)' };
+    };
+
     window.ready = true;
   </script>
 </body>

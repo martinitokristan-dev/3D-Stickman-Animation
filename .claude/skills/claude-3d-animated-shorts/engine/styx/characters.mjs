@@ -151,7 +151,24 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
       ? { ...person, from: { act: actor._actTrack.prevAct, expr: actor._actTrack.prevExpr }, k: elapsed / blendFrames, lf: elapsed }
       : { ...person, lf: person.lf ?? elapsed };
 
-    const visual=withCardTree(cache,()=>Character({c:personWithBlend,f:frame,cam:cameraPosition,vel:actor.velocity,overridePose:poseInput,scale}));
+    // Automatic velocity derivation from position delta (so lateral speed > 0.5 m/s auto-switches to side view!)
+    let effVel = actor.velocity;
+    if (!effVel && Array.isArray(person.p)) {
+      if (actor._prevPos && actor._prevSec !== undefined) {
+        const dt = seconds - actor._prevSec;
+        if (dt > 1e-4 && dt < 0.5) {
+          effVel = { x: (person.p[0] - actor._prevPos[0]) / dt, z: (person.p[2] - actor._prevPos[2]) / dt };
+          actor._lastAutoVel = effVel;
+        } else if (Math.abs(dt) <= 1e-4 && actor._lastAutoVel) {
+          effVel = actor._lastAutoVel;
+        }
+      }
+      actor._prevPos = [...person.p];
+      actor._prevSec = seconds;
+    }
+
+    // Smooth 6-frame turn-in blend whenever auto view switches between front <-> side
+    const visual=withCardTree(cache,()=>Character({c:personWithBlend,f:frame,cam:cameraPosition,vel:effVel,overridePose:poseInput,scale}));
     if (diagnostics) diagnostics.push({who:person.who,p:person.p,meshes:cache.meshes.length,inView:slot.visible,pose:poseSnapshot});
     if (visual.parent!==slot) {
       slot.clear();

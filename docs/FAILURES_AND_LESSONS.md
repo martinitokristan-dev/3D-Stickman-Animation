@@ -78,3 +78,23 @@
 - **Failure (logged before fix):** (a) Background extras with `act: 'walk'` had static `p` coordinates, causing them to walk in place like a treadmill instead of physically walking past; (b) passing `act: 'sit'` (not a native Styx `ACTS` key) caused front-camera seated characters to jitter/glitch on the park bench and sofa.
 - **Fix:** (a) Standing rule added to `FAILURES_AND_LESSONS.md` & `NEEDS_INFERENCE.md`: ANY walking character (main or extra) MUST translate continuously across the 3D path (`x/z = start + dir * t * speed`) passing smoothly through the scene with zero in-place treadmill loops and zero in-frame reset loops; (b) seated front-cam characters use stable native `act: 'idle'` (or `talk`/`cross`) anchored cleanly to seat height with zero leg/seat glitching.
 - **Automated Check:** Automated check in `miguel-ella-review.html` verifies every `act: 'walk'` actor moves `>= 0.5 m/s` across the 3D scene and every seated actor uses a valid native Styx act with zero invalid-act fallback.
+
+### L-13 — Hidden Arms & Hands in `idle` for Polo/Dress Looks (`styx/local/kit.mjs`)
+- **Failure (logged before fix):** With shoulders at `88%` torso half-width behind the torso fill (`Z.aL/aR < Z.body`) and `idle` resting abduction at `0.09 rad` (`5°`), arms hung straight down behind the torso/skirt — hiding Miguel's arms (only fist tips visible) and 100% of Ella's arms & hands behind her A-line dress.
+- **Fix:** Added `restAbductionFor(who, view)` in `kit.mjs` deriving resting shoulder abduction directly from `sackFor(who, view)` silhouette (`>= 1.95 * HAND_R` target so idle sway stays `>= 1.41R > 1.2R` for 23/23 looks, zero per-outfit magic angles).
+- **Automated Check:** `tools/motion-lint.mjs` TEST 1 (`wristClearance >= 1.2 * HAND_R`) across all looks × `idle` × `front`.
+
+### L-14 — Head Shake in Front-View `walk` & Missing Auto Velocity View Switch (`kit.mjs` / `characters.mjs`)
+- **Failure (logged before fix):** Sideways-walking extras stayed in `front` view because velocity was not derived automatically in `characters.mjs`, and front-view `walk(c)` applied opposing `p.hd = 0.045 * sin(ph)` and `p.tilt = -0.035 * sin(ph)` at `~2 Hz`, causing visible side-to-side head shaking.
+- **Fix:** Derived `vel` automatically in `characters.mjs` from position delta so lateral speed `> 0.5 m/s` auto-switches `Character` to `side` view; zeroed `p.hd = 0; p.tilt = 0;` in front-view `walk(c)` (vertical bob only). Verified `maxHd = 0, maxTilt = 0, sideDetected = true`.
+- **Automated Check:** `tools/motion-lint.mjs` TEST 2 (`frontWalkHeadStable <= 0.005 rad`) & TEST 5 (`autoSideViewFromVel`).
+
+### L-15 — Unsmoothed 1-Frame Eye-Look Snap in `idle` (`styx/local/kit.mjs`)
+- **Failure (logged before fix):** `idle(c)` snapped `p.look` instantaneously every 70 frames (`Math.floor((f + s*40)/70)`), shifting eyes/brows/mouth horizontally in 1 frame with zero easing.
+- **Fix:** Replaced 1-frame `Math.floor` snap in `idle(c)` with 6-frame smoothstep easing (`lerp(lookTarget(g-1), lookTarget(g), sm(rem/6))`). Verified `maxDeltaLook = 0.091 <= 0.16` across all 23 looks.
+- **Automated Check:** `tools/motion-lint.mjs` TEST 3 (`eyeLookSmooth: max |Δp.look| <= 0.16` across 60 frames).
+
+### L-16 — Plaza Ground Reading as Wooden Decking (`environment/sets/plazaFountain.mjs`)
+- **Failure (logged before fix):** `plazaFountain.mjs` used warm tan `'pavement'` (`#c4b9a4` at `repeatMeters: 2.6`) with elongated horizontal lines that read visually as wooden decking planks.
+- **Fix:** Replaced tan `'pavement'` in `plazaFountain.mjs` with procedural interlocking limestone/slate stone bricks (`plaza_stone_brick_paver_albedo` + `plaza_stone_brick_paver_bump`, `10×10` repeats over `14 m`). Verified via `plaza_stone_paving_closeup.png`.
+- **Automated Check:** Close-up texture inspection + texture name reported in QA.

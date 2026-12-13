@@ -7,18 +7,18 @@
       "nearWhiteExclPct": 0,
       "lumaStdDev": 0.23,
       "meanSatPct": 40.2,
-      "flatBlockRatioPct": 41.5,
+      "flatBlockRatioPct": 41.3,
       "distinctHueFamilies": 5,
       "tris": 29806
     },
     "b02_sunny_coffee": {
       "avgLumaPct": 50.6,
-      "charZonePct": 48.4,
+      "charZonePct": 48.6,
       "nearBlackPct": 0.6,
       "nearWhiteExclPct": 0,
       "lumaStdDev": 0.245,
-      "meanSatPct": 46.3,
-      "flatBlockRatioPct": 46.9,
+      "meanSatPct": 46.2,
+      "flatBlockRatioPct": 46.4,
       "distinctHueFamilies": 5,
       "tris": 29314
     },
@@ -35,12 +35,12 @@
     },
     "b04_sala_tampuhan": {
       "avgLumaPct": 30.7,
-      "charZonePct": 34.6,
+      "charZonePct": 34.7,
       "nearBlackPct": 0.28,
       "nearWhiteExclPct": 0,
       "lumaStdDev": 0.161,
       "meanSatPct": 45.3,
-      "flatBlockRatioPct": 26.9,
+      "flatBlockRatioPct": 26.8,
       "distinctHueFamilies": 5,
       "tris": 47886
     },
@@ -50,7 +50,7 @@
       "nearBlackPct": 1.62,
       "nearWhiteExclPct": 0,
       "lumaStdDev": 0.239,
-      "meanSatPct": 23.4,
+      "meanSatPct": 23.3,
       "flatBlockRatioPct": 25.7,
       "distinctHueFamilies": 6,
       "tris": 50654
@@ -67,23 +67,23 @@
       "tris": 157039
     },
     "b07_park_reveal": {
-      "avgLumaPct": 53.2,
-      "charZonePct": 42.7,
+      "avgLumaPct": 50.9,
+      "charZonePct": 42,
       "nearBlackPct": 0.15,
       "nearWhiteExclPct": 0,
-      "lumaStdDev": 0.208,
-      "meanSatPct": 42.7,
-      "flatBlockRatioPct": 21.4,
+      "lumaStdDev": 0.213,
+      "meanSatPct": 35.5,
+      "flatBlockRatioPct": 13.5,
       "distinctHueFamilies": 7,
       "tris": 33760
     },
     "b08_clinic_truth": {
       "avgLumaPct": 43.4,
-      "charZonePct": 45.4,
-      "nearBlackPct": 0.08,
+      "charZonePct": 45.3,
+      "nearBlackPct": 0.07,
       "nearWhiteExclPct": 0,
       "lumaStdDev": 0.218,
-      "meanSatPct": 43.6,
+      "meanSatPct": 43.5,
       "flatBlockRatioPct": 18,
       "distinctHueFamilies": 6,
       "tris": 53120
@@ -95,7 +95,7 @@
       "nearWhiteExclPct": 0,
       "lumaStdDev": 0.167,
       "meanSatPct": 42.3,
-      "flatBlockRatioPct": 29.6,
+      "flatBlockRatioPct": 29.4,
       "distinctHueFamilies": 5,
       "tris": 47796
     },
@@ -115,15 +115,15 @@
   "mainSetEnhancedSatPct": 40.2,
   "determinism": {
     "identicalSameFrame": true,
-    "bytes": 4629302
+    "bytes": 4632794
   },
   "disposeLeaks": {
     "leakedGeometries": 0,
     "leakedTextures": 0
   },
-  "legacyMsPerFrame": 77.3,
-  "previewFpsEst": 12.9,
-  "estFullRender3PartsMinAt30fps": 33.9,
+  "legacyMsPerFrame": 99.7,
+  "previewFpsEst": 10,
+  "estFullRender3PartsMinAt30fps": 43.7,
   "outputs": {
     "contactSheet": "d:\\PROJECTS\\Tiktok_PHv3\\3d-stickman-animation-engine\\review\\hanggang-sa-isip-ko\\contact_sheet_10beats.png",
     "comparePath": "d:\\PROJECTS\\Tiktok_PHv3\\3d-stickman-animation-engine\\review\\hanggang-sa-isip-ko\\main_set_basic_vs_enhanced.png",

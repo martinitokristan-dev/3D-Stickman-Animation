@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>tools/motion-lint — Styx Character Motion Linter</title>
+  <style>html, body { margin: 0; background: #22262e; overflow: hidden; }</style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+        "postprocessing": "/node_modules/postprocessing/build/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <script type="module">
+    import * as THREE from 'three';
+    import { LOOKS } from '/styx/local/kit.mjs';
+    import { createStyxActor, defineStyxCharacter, updateStyxCharacters } from '/styx/characters.mjs';
+
+    const W = 360, H = 640;
+    const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setSize(W, H, false);
+    renderer.setClearColor('#cbd6e2', 1);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.add(new THREE.AmbientLight('#ffffff', 1.3));
+    const camera = new THREE.PerspectiveCamera(42, W / H, 0.1, 60);
+    camera.position.set(0, 1.05, 3.3);
+    camera.lookAt(0, 0.95, 0);
+    camera.updateMatrixWorld(true);
+
+    // Also register Miguel & Ella so custom cast is linted alongside ALL 21 built-in looks!
+    defineStyxCharacter('miguel', {
+      base: 'youngman',
+      look: { skin: '#fdf9f6', hair: '#261e1a', hairStyle: 'part', hat: null, outfit: 'vest', main: '#3b6ea5', second: '#e8edf2', accent: '#2c4c70', pants: '#34383d', scale: 0.98, wide: 0.96, shoe: '#4a3728' },
+    });
+    defineStyxCharacter('ella', {
+      base: 'woman',
+      look: { skin: '#fdf9f6', hair: '#4e3226', hairStyle: 'bob', hat: null, outfit: 'dress', main: '#d96b7c', second: '#f7e6e0', accent: '#c9a058', scale: 0.93, wide: 0.88, shoe: '#5c3c36' },
+    });
+
+    const ALL_LOOKS = Object.keys(LOOKS);
+    const CORE_ACTS = ['idle', 'walk', 'talk', 'point', 'wave', 'present', 'cross', 'think'];
+    const VIEWS = ['front', 'side', 'back'];
+    const HAND_RADIUS_M = 0.036; // stick hand radius (~1.6x arm thickness)
+
+    const tmpV = new THREE.Vector3();
+
+    // Measure exact torso/skirt silhouette half-width at a given world Y from the rendered body card's alpha canvas!
+    function getBodyHalfWidthAtWorldY(actor, worldY) {
+      let bestHalfW = 0;
+      actor.object.traverse((o) => {
+        if (!o.isMesh || !o.material?.map?.image) return;
+        const img = o.material.map.image;
+        // Identify the body card (largest mesh centered near hip/torso with canvas width >= 180)
+        const box = new THREE.Box3().setFromObject(o);
+        const h = box.max.y - box.min.y;
+        const w = box.max.x - box.min.x;
+        if (h < 0.35 || h > 0.95 || w < 0.25) return;
+        if (worldY < box.min.y - 0.02 || worldY > box.max.y + 0.02) return;
+        // Sample alpha row of canvas at normalized Y
+        const vNorm = Math.max(0, Math.min(0.999, (box.max.y - worldY) / Math.max(1e-4, h)));
+        const ctx = img.getContext?.('2d');
+        if (!ctx) return;
+        const py = Math.floor(vNorm * img.height);
+        const row = ctx.getImageData(0, py, img.width, 1).data;
+        let minX = img.width, maxX = 0;
+        for (let x = 0; x < img.width; x++) {
+          if (row[x * 4 + 3] > 60) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+          }
+        }
+        if (maxX > minX) {
+          const frac = (maxX - minX) / img.width;
+          bestHalfW = Math.max(bestHalfW, (frac * w) * 0.5);
+        }
+      });
+      return bestHalfW;
+    }
+
+    function inspectPose(actor) {
+      actor.object.updateMatrixWorld(true);
+      const lHand = actor.object.getObjectByName('leftHand');
+      const rHand = actor.object.getObjectByName('rightHand');
+      const lElb = actor.object.getObjectByName('leftElbow');
+      const rElb = actor.object.getObjectByName('rightElbow');
+      const lSh = actor.object.getObjectByName('leftShoulder');
+      const head = actor.object.getObjectByName('head');
+
+      const lPos = lHand ? lHand.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const rPos = rHand ? rHand.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const lShPos = lSh ? lSh.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const headRotZ = head?.parent ? head.parent.rotation.z : 0;
+      const torsoRotZ = head?.parent?.parent ? head.parent.parent.rotation.z : 0;
+      const elbLDeg = lElb ? (lElb.rotation.z * 180 / Math.PI) : 0;
+      const elbRDeg = rElb ? (rElb.rotation.z * 180 / Math.PI) : 0;
+
+      // Find eye mesh local X inside head (tracks p.look * 0.024)
+      let eyeX = 0;
+      if (head && head.children[1] && head.children[1].children[0]) {
+        eyeX = head.children[1].children[0].position.x;
+      }
+
+      return { lPos, rPos, lShPos, headRotZ, torsoRotZ, elbLDeg, elbRDeg, eyeX };
+    }
+
+    window.runMotionLint = () => {
+      const results = {
+        totalLooks: ALL_LOOKS.length,
+        totalActs: CORE_ACTS.length,
+        totalViews: VIEWS.length,
+        tests: {
+          wristClearance: { pass: true, failedLooks: [], worstMarginRad: 999 },
+          frontWalkHeadStable: { pass: true, maxHeadRotRad: 0, maxTorsoTiltRad: 0, failedLooks: [] },
+          eyeLookSmooth: { pass: true, maxDeltaLook: 0, failedLooks: [] },
+          elbowLimits: { pass: true, minDeg: 999, maxDeg: -999, violations: [] },
+          autoSideViewFromVel: { pass: true, detectedSideView: false, shoulderOffsetX: 999 },
+        },
+        failureSnapshots: [],
+      };
+
+      // TEST 1: Wrist silhouette clearance in idle (front view) for EVERY look (60 frames sampled at steady pose)
+      for (const who of ALL_LOOKS) {
+        const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front' });
+        let minMargin = 999;
+        for (let f = 0; f < 60; f += 6) {
+          updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+          const info = inspectPose(actor);
+          const S = LOOKS[who].scale ?? 1;
+          const handR = HAND_RADIUS_M * S;
+          const silHalfW = getBodyHalfWidthAtWorldY(actor, info.rPos.y);
+          const wristOut = Math.abs(info.rPos.x) - silHalfW;
+          const marginInHandR = wristOut / handR;
+          if (marginInHandR < minMargin) minMargin = marginInHandR;
+        }
+        if (minMargin < 1.2) {
+          results.tests.wristClearance.pass = false;
+          results.tests.wristClearance.failedLooks.push({ who, marginHandR: +minMargin.toFixed(2) });
+          if (results.failureSnapshots.length < 6) {
+            updateStyxCharacters(scene, camera, 0.5, 'day', 0);
+            renderer.render(scene, camera);
+            results.failureSnapshots.push({ label: `${who}:idle(${minMargin.toFixed(2)}R)`, png: renderer.domElement.toDataURL('image/png') });
+          }
+        }
+        if (minMargin < results.tests.wristClearance.worstMarginRad) {
+          results.tests.wristClearance.worstMarginRad = +minMargin.toFixed(2);
+        }
+        actor.dispose();
+      }
+
+      // TEST 2: Front-view walk head stability (60 frames across all looks)
+      for (const who of ALL_LOOKS) {
+        const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'walk', expr: 'neutral', view: 'front' });
+        let maxHd = 0, maxTilt = 0;
+        for (let f = 0; f < 60; f++) {
+          updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+          const info = inspectPose(actor);
+          maxHd = Math.max(maxHd, Math.abs(info.headRotZ));
+          maxTilt = Math.max(maxTilt, Math.abs(info.torsoRotZ));
+        }
+        results.tests.frontWalkHeadStable.maxHeadRotRad = +Math.max(results.tests.frontWalkHeadStable.maxHeadRotRad, maxHd).toFixed(4);
+        results.tests.frontWalkHeadStable.maxTorsoTiltRad = +Math.max(results.tests.frontWalkHeadStable.maxTorsoTiltRad, maxTilt).toFixed(4);
+        if (maxHd > 0.005 || maxTilt > 0.005) {
+          results.tests.frontWalkHeadStable.pass = false;
+          results.tests.frontWalkHeadStable.failedLooks.push(who);
+        }
+        actor.dispose();
+      }
+
+      // TEST 3: Idle eye-look transition smoothness (150 frames so every look crosses a 70-frame gaze change)
+      for (const who of ALL_LOOKS) {
+        const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front' });
+        let prevEyeX = null, maxDeltaLook = 0;
+        for (let f = 0; f < 150; f++) {
+          updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+          const { eyeX } = inspectPose(actor);
+          if (prevEyeX !== null) {
+            const dLook = Math.abs(eyeX - prevEyeX) / 0.024;
+            maxDeltaLook = Math.max(maxDeltaLook, dLook);
+          }
+          prevEyeX = eyeX;
+        }
+        results.tests.eyeLookSmooth.maxDeltaLook = +Math.max(results.tests.eyeLookSmooth.maxDeltaLook, maxDeltaLook).toFixed(3);
+        if (maxDeltaLook > 0.16) {
+          results.tests.eyeLookSmooth.pass = false;
+          results.tests.eyeLookSmooth.failedLooks.push({ who, maxDeltaLook: +maxDeltaLook.toFixed(3) });
+        }
+        actor.dispose();
+      }
+
+      // TEST 4: Elbow anatomical limits (0..150 deg) across ALL looks x ALL 8 core acts x ALL 3 views (sampled over 60 frames)
+      for (const who of ALL_LOOKS) {
+        const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front' });
+        for (const view of VIEWS) {
+          actor.state.view = view;
+          for (const act of CORE_ACTS) {
+            actor.state.act = act;
+            for (let f = 0; f < 60; f += 10) {
+              updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+              const { aL, aR } = actor.lastPose || { aL: [0, 0], aR: [0, 0] };
+              for (const deg of [aL[1] * 180 / Math.PI, aR[1] * 180 / Math.PI]) {
+                results.tests.elbowLimits.minDeg = +Math.min(results.tests.elbowLimits.minDeg, deg).toFixed(1);
+                results.tests.elbowLimits.maxDeg = +Math.max(results.tests.elbowLimits.maxDeg, deg).toFixed(1);
+                if (deg < -0.5 || deg > 150.5) {
+                  results.tests.elbowLimits.pass = false;
+                  results.tests.elbowLimits.violations.push({ who, act, view, deg: +deg.toFixed(1) });
+                }
+              }
+            }
+          }
+        }
+        actor.dispose();
+      }
+
+      // TEST 5: Automatic side view from lateral velocity (> 0.5 m/s) WITHOUT manually setting view='side'!
+      {
+        const actor = createStyxActor(scene, { who: 'miguel', p: [-1.0, 0, 0], act: 'walk', expr: 'neutral' });
+        let shOff = 999;
+        for (let f = 0; f < 20; f++) {
+          const t = f / 30;
+          actor.state.p = [-1.0 + t * 0.95, 0, 0]; // 0.95 m/s lateral speed (> 0.5 m/s)
+          updateStyxCharacters(scene, camera, t, 'day', 0);
+          const info = inspectPose(actor);
+          shOff = Math.abs(info.lShPos.x - actor.state.p[0]);
+        }
+        // In side view, shoulder X sits near torso center (~22% halfW -> <= 0.06m); in front view it's >= 0.13m!
+        const isSide = shOff < 0.08;
+        results.tests.autoSideViewFromVel.shoulderOffsetX = +shOff.toFixed(3);
+        results.tests.autoSideViewFromVel.detectedSideView = isSide;
+        results.tests.autoSideViewFromVel.pass = isSide;
+        actor.dispose();
+      }
+
+      return results;
+    };
+
+    window.ready = true;
+  </script>
+</body>
+</html>

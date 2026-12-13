@@ -136,6 +136,11 @@ const BEAT_LIST = [
     for (let i = 0; i < 10; i++) fs.rmSync(path.join(REVIEW_DIR, `_bench_${i}.jpg`), { force: true });
 
     const leaks = await p1.evaluate(() => window.checkDisposeLeaks());
+    const plazaClose = await p1.evaluate(() => window.renderPlazaPavingCloseup());
+    const plazaClosePath = path.join(REVIEW_DIR, 'plaza_stone_paving_closeup.png');
+    fs.writeFileSync(plazaClosePath, Buffer.from(plazaClose.png.split(',')[1], 'base64'));
+    fs.copyFileSync(plazaClosePath, path.join(ARTIFACT_DIR, 'plaza_stone_paving_closeup.png'));
+    console.log('[plaza paving closeup]', plazaClose.textureName);
     await p1.close();
 
     // 4) Two 3-Second Key-Moment Clips (720x1280 @ 30fps, 90 frames each)
