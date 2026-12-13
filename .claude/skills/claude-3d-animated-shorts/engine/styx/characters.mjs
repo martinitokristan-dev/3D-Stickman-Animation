@@ -30,6 +30,7 @@ export function createStyxActor(scene, person) {
   return {
     state: person,
     get object() { return actor.slot; },
+    get lastPose() { return actor._lastPose; },
     getAnchor(name,target=new THREE.Vector3()) {
       const anchor=actor.slot.getObjectByName(name);
       if (!anchor) throw new Error('Styx anchor unavailable: '+name);
@@ -129,11 +130,28 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
     }
     if (!slot.parent) scene.add(slot);
     let poseSnapshot;
-    const poseInput=diagnostics ? (pose,view)=>{
+    const poseInput=(pose,view)=>{
       overridePose?.(pose,view);
-      poseSnapshot={view,pose};
-    } : overridePose;
-    const visual=withCardTree(cache,()=>Character({c:person,f:frame,cam:cameraPosition,vel:actor.velocity,overridePose:poseInput,scale}));
+      actor._lastPose = { aL: [...pose.aL], aR: [...pose.aR] };
+      if (diagnostics) poseSnapshot={view,pose};
+    };
+    // Automatic 8-frame ease blend whenever actor.state.act changes (zero caller boilerplate!)
+    const curAct = person.act ?? 'idle';
+    if (!actor._actTrack) {
+      actor._actTrack = { act: curAct, prevAct: curAct, prevExpr: person.expr ?? 'neutral', changeFrame: frame - 100 };
+    } else if (actor._actTrack.act !== curAct) {
+      actor._actTrack.prevAct = actor._actTrack.act;
+      actor._actTrack.prevExpr = person.expr ?? actor._actTrack.prevExpr;
+      actor._actTrack.act = curAct;
+      actor._actTrack.changeFrame = frame;
+    }
+    const elapsed = Math.max(0, frame - actor._actTrack.changeFrame);
+    const blendFrames = 8;
+    const personWithBlend = elapsed < blendFrames && actor._actTrack.prevAct !== curAct && !person.from
+      ? { ...person, from: { act: actor._actTrack.prevAct, expr: actor._actTrack.prevExpr }, k: elapsed / blendFrames, lf: elapsed }
+      : { ...person, lf: person.lf ?? elapsed };
+
+    const visual=withCardTree(cache,()=>Character({c:personWithBlend,f:frame,cam:cameraPosition,vel:actor.velocity,overridePose:poseInput,scale}));
     if (diagnostics) diagnostics.push({who:person.who,p:person.p,meshes:cache.meshes.length,inView:slot.visible,pose:poseSnapshot});
     if (visual.parent!==slot) {
       slot.clear();

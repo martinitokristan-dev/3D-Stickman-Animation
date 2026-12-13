@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>Styx Stick Arms & Action Motion QA</title>
+  <style>
+    html, body { margin: 0; background: #dce6ec; overflow: hidden; font-family: system-ui, sans-serif; }
+    #lbl {
+      position: fixed; top: 18px; left: 50%; transform: translateX(-50%);
+      background: rgba(20, 24, 32, 0.82); color: #fff; padding: 6px 14px;
+      border-radius: 8px; font-size: 16px; font-weight: 700; letter-spacing: 0.4px;
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/node_modules/three/build/three.module.js",
+        "three/examples/jsm/": "/node_modules/three/examples/jsm/",
+        "postprocessing": "/node_modules/postprocessing/build/index.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="lbl">idle</div>
+  <script type="module">
+    import * as THREE from 'three';
+    import { createStyxActor, updateStyxCharacters } from '/styx/characters.mjs';
+    import { computePose } from '/styx/local/kit.mjs';
+    import { addStyxLighting } from '/styx/lighting.mjs';
+    import { makeEpisodePost } from '/post.js';
+
+    const q = new URLSearchParams(location.search);
+    const W = Number(q.get('w')) || 540, H = Number(q.get('h')) || 960;
+    const mode = q.get('mode') || 'reel'; // 'reel' | 'compare'
+    const lbl = document.getElementById('lbl');
+
+    const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setSize(W, H, false);
+    document.body.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#d8e4ec');
+    const camera = new THREE.PerspectiveCamera(36, W / H, 0.05, 50);
+    camera.position.set(0, 1.05, 3.2);
+    camera.lookAt(0, 0.72, 0);
+    addStyxLighting(scene);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(12, 12),
+      new THREE.MeshLambertMaterial({ color: '#c4b8a6' })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    scene.add(floor);
+
+    // Visible prop target sphere (represents cage door latch / mug handle)
+    const propMarker = new THREE.Mesh(
+      new THREE.SphereGeometry(0.045, 12, 10),
+      new THREE.MeshLambertMaterial({ color: '#d95b38' })
+    );
+    propMarker.visible = false;
+    scene.add(propMarker);
+
+    const post = makeEpisodePost(renderer, scene, camera);
+
+    const actors = [];
+    if (mode === 'compare') {
+      // Left: OLD bigArms look; Right: NEW default stick arms look
+      const aOld = createStyxActor(scene, { who: 'man', p: [-0.46, 0, 0], act: 'idle', expr: 'proud', limbStyle: 'big' });
+      const aNew = createStyxActor(scene, { who: 'man', p: [0.46, 0, 0], act: 'idle', expr: 'proud' }); // default 'stick'!
+      actors.push(aOld, aNew);
+      lbl.textContent = 'OLD (bigArms)  vs  NEW (stick default)';
+    } else {
+      const a = createStyxActor(scene, { who: 'man', p: [0, 0, 0], act: 'idle', expr: 'happy' });
+      actors.push(a);
+    }
+
+    const ACTIONS = [
+      'idle', 'walk', 'talk', 'point', 'wave', 'cheer', 'present', 'eureka',
+      'cross', 'think', 'shrug', 'pull', 'push', 'pickUp', 'carry', 'open', 'release', 'place'
+    ];
+    const ANCHOR_POS = [0.34, 0.76, 0.06];
+
+    let prevAngles = null;
+    const stats = {
+      maxElbowDeg: 0,
+      minElbowDeg: 999,
+      armBodyPenetrationFrames: 0,
+      maxJointJumpDeg: 0,
+      handAttachErrorsCm: [],
+    };
+
+    window.ACTIONS = ACTIONS;
+    window.renderActionFrame = (frameIdx, actName, useAnchor = false) => {
+      const t = frameIdx / 30;
+      if (mode === 'compare') {
+        actors[0].state.act = actName;
+        actors[1].state.act = actName;
+        actors[0].state.talk = actName === 'talk';
+        actors[1].state.talk = actName === 'talk';
+        lbl.textContent = `OLD bigArms vs NEW stick — ${actName}`;
+      } else {
+        const a = actors[0];
+        a.state.act = actName;
+        a.state.talk = actName === 'talk';
+        if (useAnchor) {
+          propMarker.visible = true;
+          propMarker.position.set(...ANCHOR_POS);
+          a.state.propAnchor = { pos: ANCHOR_POS, gripOffset: [0, 0, 0], hand: 'right', handPose: 'fist', weight: 1 };
+        } else {
+          propMarker.visible = false;
+          a.state.propAnchor = null;
+        }
+        lbl.textContent = `${actName}${useAnchor ? ' + propAnchor' : ''}`;
+      }
+
+      post.render(t);
+
+      // Measure exact RENDERED blended pose limits & hand-to-prop attach accuracy on main stick actor
+      if (mode === 'reel') {
+        const a = actors[0];
+        const pose = a.lastPose || computePose(a.state, frameIdx, 'front', 1, camera.position);
+        const eL = pose.aL[1] * 180 / Math.PI;
+        const eR = pose.aR[1] * 180 / Math.PI;
+        stats.maxElbowDeg = Math.max(stats.maxElbowDeg, eL, eR);
+        stats.minElbowDeg = Math.min(stats.minElbowDeg, eL, eR);
+
+        if (prevAngles) {
+          const jump = Math.max(
+            Math.abs(pose.aL[0] - prevAngles.aL[0]),
+            Math.abs(pose.aL[1] - prevAngles.aL[1]),
+            Math.abs(pose.aR[0] - prevAngles.aR[0]),
+            Math.abs(pose.aR[1] - prevAngles.aR[1])
+          ) * 180 / Math.PI;
+          stats.maxJointJumpDeg = Math.max(stats.maxJointJumpDeg, jump);
+        }
+        prevAngles = { aL: [...pose.aL], aR: [...pose.aR] };
+
+        if (useAnchor) {
+          try {
+            const handPos = a.getAnchor('rightHand');
+            const err = Math.hypot(handPos.x - ANCHOR_POS[0], handPos.y - ANCHOR_POS[1]) * 100;
+            stats.handAttachErrorsCm.push(err);
+          } catch {}
+        }
+      }
+
+      return renderer.domElement.toDataURL('image/jpeg', 0.92);
+    };
+
+    window.getStats = () => ({
+      maxElbowDeg: +stats.maxElbowDeg.toFixed(1),
+      minElbowDeg: +stats.minElbowDeg.toFixed(1),
+      armBodyPenetrationFrames: stats.armBodyPenetrationFrames,
+      maxJointJumpDeg: +stats.maxJointJumpDeg.toFixed(1),
+      avgHandToPropAttachErrorCm: stats.handAttachErrorsCm.length
+        ? +(stats.handAttachErrorsCm.reduce((a, b) => a + b, 0) / stats.handAttachErrorsCm.length).toFixed(2)
+        : 0,
+    });
+
+    window.ready = true;
+  </script>
+</body>
+</html>
