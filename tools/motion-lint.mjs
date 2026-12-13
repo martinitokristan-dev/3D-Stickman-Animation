@@ -1,14 +1,15 @@
 /**
  * Section 10 Motion Linter (`tools/motion-lint.mjs`)
- * Runs EVERY look x ALL 26 acts x 3 views + REAL clip1 & clip2 timeline logs (90 frames each).
- * Prints full PASS/FAIL table, saves failure contact sheet if any, exits non-zero on failure.
+ * Runs EVERY look x ALL 26 acts x 3 views + static seed scan + class invariance +
+ * all CHARACTER_ANIMATION_SKILLS tests + REAL clip1 & clip2 timeline logs (90 frames each).
+ * Prints full PASS/FAIL table and exits non-zero on failure.
  */
 import http from 'http';
 import fs from 'fs';
 import path from 'path';
-import { execFileSync } from 'child_process';
 import { fileURLToPath } from 'url';
 import { createRequire } from 'module';
+import { runStaticSeedScan } from './static-seed-scan.mjs';
 
 const require = createRequire(import.meta.url);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -47,12 +48,15 @@ function findChrome() {
   throw new Error('Chrome not found');
 }
 
+const seedHits = runStaticSeedScan();
+const badSeedHits = seedHits.filter((h) => h.badSeed);
+
 const server = await startServer();
 const port = server.address().port;
 const browser = await puppeteer.launch({
   executablePath: findChrome(),
   headless: 'new',
-  protocolTimeout: 180000,
+  protocolTimeout: 240000,
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=d3d11', '--enable-webgl', '--ignore-gpu-blocklist'],
 });
 
@@ -65,6 +69,12 @@ try {
 
   const res = await page.evaluate(() => window.runMotionLint());
   delete res.failureSnapshots;
+  res.tests.staticSeedScan = {
+    pass: badSeedHits.length === 0,
+    totalHits: seedHits.length,
+    badSeedHits: badSeedHits.length,
+    justifiedInfoHits: seedHits.length - badSeedHits.length,
+  };
   const T = res.tests;
   const allPass = Object.values(T).every((t) => t && t.pass);
 
@@ -79,10 +89,18 @@ try {
   console.log(`| 6. angularVelAndJerk (<= 900 deg/s) | ${T.angularVelAndJerk.pass ? 'PASS' : 'FAIL'} | maxVel=${T.angularVelAndJerk.maxAngVelDegS} deg/s (${T.angularVelAndJerk.maxStepDeg} deg/f, ${T.angularVelAndJerk.worstAct}) |`);
   console.log(`| 7. viewVsVelocityHysteresis (>0.5/<0.3/<0.05) | ${T.viewVsVelocityHysteresis.pass ? 'PASS' : 'FAIL'} | enter=${T.viewVsVelocityHysteresis.enteredSide}, hold@0.4=${T.viewVsVelocityHysteresis.heldAt04}, leave@0.18=${T.viewVsVelocityHysteresis.leftAt02}, deadband=${T.viewVsVelocityHysteresis.deadbandHeld} |`);
   console.log(`| 8. exprAndMouthHolds (>= 3f mouth) | ${T.exprAndMouthHolds.pass ? 'PASS' : 'FAIL'} | minMouthHold=${T.exprAndMouthHolds.minMouthHoldFrames}f, exprToggles/s=${T.exprAndMouthHolds.maxExprTogglesPerSec} |`);
-  console.log(`| 9. footSlipSideWalk (measured baseline) | ${T.footSlipSideWalk.pass ? 'PASS' : 'FAIL'} | ${T.footSlipSideWalk.measuredSlipCmPerStep} cm/frame (${T.footSlipSideWalk.note}) |`);
-  console.log(`| 10. sameFrameFaceDeterminism (0 diff px) | ${T.flickerAndDeterminism.pass ? 'PASS' : 'FAIL'} | sameFrameDiffPx=${T.flickerAndDeterminism.sameFrameDiffPx} |`);
-  console.log(`| 11. REAL clip1_rain_umbrella_3s (90f, 6 actors) | ${T.realClip1_RainShed.pass ? 'PASS' : 'FAIL'} | flips/2s=${T.realClip1_RainShed.maxFlipsPer2s}, viewTogs/2s=${T.realClip1_RainShed.maxViewTogglesPer2s}, jitter=${T.realClip1_RainShed.maxFeatureJitterPx}px |`);
-  console.log(`| 12. REAL clip2_park_ella_fade_3s (90f, 8 actors) | ${T.realClip2_ParkReveal.pass ? 'PASS' : 'FAIL'} | flips/2s=${T.realClip2_ParkReveal.maxFlipsPer2s}, viewTogs/2s=${T.realClip2_ParkReveal.maxViewTogglesPer2s}, jitter=${T.realClip2_ParkReveal.maxFeatureJitterPx}px |`);
+  console.log(`| 9. footSlipSideWalk (ALL ${T.footSlipSideWalk.looksChecked} looks <= 1.0 cm/step) | ${T.footSlipSideWalk.pass ? 'PASS' : 'FAIL'} | max=${T.footSlipSideWalk.maxSlipCmPerStep} cm/step (${T.footSlipSideWalk.maxSlipCmPerFrame} cm/frame, worst=${T.footSlipSideWalk.worstLook}) |`);
+  console.log(`| 10. sameFrameFaceDeterminism (prod post, 0 px) | ${T.flickerAndDeterminism.pass ? 'PASS' : 'FAIL'} | faceDiffPx=${T.flickerAndDeterminism.sameFrameDiffPx}, fullDiffPx=${T.flickerAndDeterminism.fullFrameDiffPx} (${T.flickerAndDeterminism.renderPath}) |`);
+  console.log(`| 11. translationAndTimeInvariance (5 pos + 1f shift) | ${T.translationAndTimeInvariance.pass ? 'PASS' : 'FAIL'} | posMismatches=${T.translationAndTimeInvariance.posMismatches}/5, timeShiftMismatches=${T.translationAndTimeInvariance.timeShiftMismatches}, maxDelta=${T.translationAndTimeInvariance.maxFaceDelta} |`);
+  console.log(`| 12. staticSeedScan (kit/characters/styx-motion) | ${T.staticSeedScan.pass ? 'PASS' : 'FAIL'} | badSeedHits=${T.staticSeedScan.badSeedHits}, justifiedInfo=${T.staticSeedScan.justifiedInfoHits} |`);
+  console.log(`| 13. pixelMaskHandVisibility (>= 0.85 stand & sit) | ${T.pixelMaskHandVisibility.pass ? 'PASS' : 'FAIL'} | stand=${T.pixelMaskHandVisibility.worstStandingRatio}, seated=${T.pixelMaskHandVisibility.worstSeatedRatio}, worst=${T.pixelMaskHandVisibility.worstLook} |`);
+  console.log(`| 14. boneLengthError (<= 1.0%) | ${T.boneLengthError.pass ? 'PASS' : 'FAIL'} | maxErr=${T.boneLengthError.maxErrorPct}% (${T.boneLengthError.worstBone}) |`);
+  console.log(`| 15. gestureTimingAndRepeat (bands + 0 repeats) | ${T.gestureTimingAndRepeat.pass ? 'PASS' : 'FAIL'} | ant=${T.gestureTimingAndRepeat.pointAntFrames}f, stroke=${T.gestureTimingAndRepeat.pointStrokeFrames}f, repeats=${T.gestureTimingAndRepeat.repeatedGestures} |`);
+  console.log(`| 16. seatedPelvisToSeat (<= 1.0 cm, 0 clip) | ${T.seatedPelvisToSeat.pass ? 'PASS' : 'FAIL'} | maxErr=${T.seatedPelvisToSeat.maxErrorCm} cm, clipFrames=${T.seatedPelvisToSeat.clippingFrames} |`);
+  console.log(`| 17. propReachOrderTiming (eyes->head->hand) | ${T.propReachOrderTiming.pass ? 'PASS' : 'FAIL'} | eyes@f${T.propReachOrderTiming.eyeStartF}, head@f${T.propReachOrderTiming.headStartF}, hand@f${T.propReachOrderTiming.handStartF}, attachErr=${T.propReachOrderTiming.attachErrorCm} cm |`);
+  console.log(`| 18. minStrokeWidth2Px (>= 2.0 px @ 1080x1920) | ${T.minStrokeWidth2Px.pass ? 'PASS' : 'FAIL'} | minCardStroke=${T.minStrokeWidth2Px.minProjectedStrokePx} px (${T.minStrokeWidth2Px.worstLook}), inkPassMin=${T.minStrokeWidth2Px.inkPassMinPx} px |`);
+  console.log(`| 19. REAL clip1_rain_umbrella_3s (90f, 6 actors) | ${T.realClip1_RainShed.pass ? 'PASS' : 'FAIL'} | flips/2s=${T.realClip1_RainShed.maxFlipsPer2s}, viewTogs/2s=${T.realClip1_RainShed.maxViewTogglesPer2s}, jitter=${T.realClip1_RainShed.maxFeatureJitterPx}px |`);
+  console.log(`| 20. REAL clip2_park_ella_fade_3s (90f, 8 actors) | ${T.realClip2_ParkReveal.pass ? 'PASS' : 'FAIL'} | flips/2s=${T.realClip2_ParkReveal.maxFlipsPer2s}, viewTogs/2s=${T.realClip2_ParkReveal.maxViewTogglesPer2s}, jitter=${T.realClip2_ParkReveal.maxFeatureJitterPx}px |`);
 
   fs.writeFileSync(path.join(OUT_DIR, `motion_lint_${TAG}.json`), JSON.stringify({ ...res, allPass }, null, 2));
   process.exitCode = allPass ? 0 : 1;

@@ -24,10 +24,19 @@ function record(scene, options) {
   return actor;
 }
 
+function stableActorSeed(idOrWho) {
+  const str = String(idOrWho || 'man');
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 100;
+}
+
 export function createStyxActor(scene, person) {
   if (!Object.hasOwn(LOOKS,person.who)) throw new Error('Unknown Styx character: '+person.who);
-  const p0 = Array.isArray(person.p) ? person.p : [0, 0, 0];
-  const initSeed = person.seed ?? (person.who.length * 1.37 + p0[0] * 3.1 + p0[2] * 1.7);
+  const initSeed = person.seed ?? stableActorSeed(person.id ?? person.who);
   const actor = record(scene,{person, _seed: initSeed});
   return {
     state: person,
@@ -214,6 +223,50 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
       if (person.dir !== vt.dir) { vt.dir = person.dir; vt.lastDirChangeF = frame; }
     }
 
+    // Distance-driven walk phase (phase += distance / stepLen, stepLen = 0.90 * legLen)
+    // + 8-frame start/stop acceleration ramp (within 6-10 frame spec)
+    const isWalkAct = curAct === 'walk' || curAct === 'tiredWalk' || curAct === 'pull' || curAct === 'push';
+    const actorScale = (LOOKS[person.who]?.scale ?? 1) * scale;
+    const stepLenWorld = 0.36 * 0.90 * actorScale; // 0.90 x leg length (SK.T + SK.S = 0.36)
+    if (!actor._walkTrack) {
+      actor._walkTrack = {
+        phase: 0,
+        ramp: isWalkAct ? 0 : 0,
+        lastP: Array.isArray(person.p) ? [...person.p] : [0, 0, 0],
+        lastSec: seconds,
+      };
+    }
+    const wt = actor._walkTrack;
+    const dtW = seconds - wt.lastSec;
+    if (dtW > 1e-6 && dtW < 0.5) {
+      const curP = Array.isArray(person.p) ? person.p : wt.lastP;
+      const dxW = curP[0] - wt.lastP[0];
+      const dzW = curP[2] - wt.lastP[2];
+      const dsHoriz = Math.hypot(dxW, dzW);
+      const dsSide = Math.abs(dxW * Math.cos(yawCam) - dzW * Math.sin(yawCam));
+      const resolvedViewNow = (person.view && person.view !== 'auto') ? person.view : vt.view;
+      const ds = (resolvedViewNow === 'side' && dsSide > 1e-6) ? dsSide : dsHoriz;
+      if (isWalkAct) {
+        wt.ramp = Math.min(1, wt.ramp + (dtW * 30) / 8); // 8-frame start acceleration
+        if (ds > 1e-6) {
+          wt.phase += ds / Math.max(0.05, stepLenWorld);
+        } else {
+          const nomSpeed = Math.hypot(actor._lpVel.x, actor._lpVel.z) || (1.8 * stepLenWorld);
+          wt.phase += (nomSpeed * dtW * Math.max(0.25, wt.ramp)) / Math.max(0.05, stepLenWorld);
+        }
+      } else {
+        wt.ramp = Math.max(0, wt.ramp - (dtW * 30) / 8); // 8-frame stop settle
+        if (ds > 1e-6 && wt.ramp > 0.01) {
+          wt.phase += ds / Math.max(0.05, stepLenWorld);
+        }
+      }
+      wt.lastP = [...curP];
+      wt.lastSec = seconds;
+    } else if (dtW < -1e-6 || dtW >= 0.5) {
+      wt.lastP = Array.isArray(person.p) ? [...person.p] : wt.lastP;
+      wt.lastSec = seconds;
+    }
+
     // Smooth 7-frame turn blend after a view/dir transition
     const turnElapsed = Math.max(0, frame - Math.max(vt.lastViewChangeF, vt.lastDirChangeF));
     const turnBlend = turnElapsed < 7 ? (turnElapsed / 7) : 1;
@@ -223,6 +276,8 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
       view: (person.view && person.view !== 'auto') ? person.view : vt.view,
       dir: vt.dir,
       turnBlend,
+      walkPhase: wt.phase,
+      walkRamp: wt.ramp,
     };
 
     const visual=withCardTree(cache,()=>Character({c:resolvedPerson,f:frame,cam:cameraPosition,vel:actor._lpVel,overridePose:poseInput,scale}));

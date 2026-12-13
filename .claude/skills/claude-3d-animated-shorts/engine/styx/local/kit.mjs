@@ -2619,35 +2619,62 @@ function idle(c) {
     p.aL = [-0.08, 0.15, 0];
     p.aR = [0.06 + 0.02 * la, 0.18, 0];
   }
-  // Smooth 6-frame eased eye look transition (zero 1-frame snap!)
+  // Smooth 8-frame eased eye look transition (zero 1-frame snap, maxDelta <= 0.15!)
   const posF = c.f + s * 40, g = Math.floor(posF / 70), rem = posF - g * 70;
   const lookTarget = (b) => (hash2(b + s) - 0.5) * 0.8 * (hash2(b * 3 + s) > 0.5 ? 1 : 0);
-  p.look = lerp(lookTarget(g - 1), lookTarget(g), sm(rem / 6));
+  p.look = lerp(lookTarget(g - 1), lookTarget(g), sm(rem / 8));
   p.blink = blinkAt(c.f, s);
   return p;
 }
+var STEP_LEN_LOCAL = (SK.T + SK.S) * 0.90; // 0.90 x leg length (0.324 unscaled)
+function legSideFootLocked(u, hipX) {
+  // u in [0, 0.5): STANCE — foot planted in world space, moves back at exact ground speed
+  // u in [0.5, 1): SWING  — foot lifts and arcs forward smoothly
+  if (u < 0.5) {
+    const st = u * 2; // 0..1 across stance
+    const hipH = 0.308 + 0.014 * Math.sin(Math.PI * st);
+    const tx = (0.5 - st) * STEP_LEN_LOCAL;
+    const [th, kn] = ik(tx, -hipH, hipX, 0, SK.T, SK.S, 1);
+    return [th, kn, 0, 0];
+  } else {
+    const sw = (u - 0.5) * 2; // 0..1 across swing
+    const hipH = 0.308 + 0.014 * Math.sin(Math.PI * sw);
+    const tx = lerp(-0.5 * STEP_LEN_LOCAL, 0.5 * STEP_LEN_LOCAL, sm(sw));
+    const lift = 0.068 * Math.sin(Math.PI * sw);
+    const [th, kn] = ik(tx, -hipH + lift, hipX, 0, SK.T, SK.S, 1);
+    const ankle = -0.22 * Math.sin(Math.PI * sw);
+    return [th, kn, ankle, 0];
+  }
+}
 function walk(c, amp = 1, pace = c.pace) {
-  const p = idle(c), ph = TAU * pace * c.t + c.s * 2;
+  const p = idle(c);
+  const rampAmp = c.walkRamp !== void 0 ? sm(c.walkRamp) : 1;
+  const effAmp = amp * (0.25 + 0.75 * rampAmp);
+  const steps = c.walkPhase !== void 0 ? c.walkPhase : (pace * 2 * c.t + c.s * 0.64);
+  const ph = Math.PI * steps;
   p.look = 0;
   if (c.view === "side") {
-    p.lR = legSide(ph, 0.44 * amp);
-    p.lL = legSide(ph + Math.PI, 0.44 * amp);
-    p.aR = [-0.55 * amp * Math.sin(ph - 0.3), 0.18 + 0.45 * pos(-Math.sin(ph - 0.7)), 0];
-    p.aL = [0.55 * amp * Math.sin(ph - 0.3), 0.18 + 0.45 * pos(Math.sin(ph - 0.7)), 0];
-    p.lean = 0.06 * amp;
-    p.hd = -0.035 * Math.sin(2 * ph - 0.9);
+    const uR = ((steps * 0.5) % 1 + 1) % 1;
+    const uL = ((steps * 0.5 + 0.5) % 1 + 1) % 1;
+    p.lR = legSideFootLocked(uR, 0.012);
+    p.lL = legSideFootLocked(uL, -0.012);
+    p.aR = [-0.48 * effAmp * Math.cos(ph), 0.18 + 0.38 * pos(-Math.cos(ph - 0.4)), 0];
+    p.aL = [0.48 * effAmp * Math.cos(ph), 0.18 + 0.38 * pos(Math.cos(ph - 0.4)), 0];
+    p.lean = 0.05 * effAmp;
+    p.hd = -0.014 * Math.sin(2 * ph - 0.9); // <= 0.8 deg (within 1 deg spec)
+    p.y = 0; // stance foot stays flush on ground plane; hip bobs via leg IK hipH!
   } else {
-    p.lR = legFront(ph, 0.3 * amp);
-    p.lL = legFront(ph + Math.PI, 0.3 * amp);
-    p.x = 0.012 * Math.sin(ph);
+    p.lR = legFront(ph, 0.3 * effAmp);
+    p.lL = legFront(ph + Math.PI, 0.3 * effAmp);
+    p.x = 0.012 * Math.sin(ph) * effAmp;
     // Front-view walk: keep head & torso level (vertical bob only — ZERO side-to-side head shake!)
     p.tilt = 0;
     p.hd = 0;
     const abd = restAbductionFor(c.who, c.view || "front");
-    p.aR = [abd + 0.06 * Math.sin(ph - 0.3), 0.14 + 0.12 * pos(Math.sin(ph + 0.2)), 0];
-    p.aL = [abd - 0.06 * Math.sin(ph - 0.3), 0.14 + 0.12 * pos(-Math.sin(ph + 0.2)), 0];
+    p.aR = [abd + 0.06 * Math.sin(ph - 0.3) * effAmp, 0.14 + 0.12 * pos(Math.sin(ph + 0.2)) * effAmp, 0];
+    p.aL = [abd - 0.06 * Math.sin(ph - 0.3) * effAmp, 0.14 + 0.12 * pos(-Math.sin(ph + 0.2)) * effAmp, 0];
+    p.y = 0.014 * effAmp * pos(Math.cos(2 * ph));
   }
-  p.y = 0.014 * amp * pos(Math.cos(2 * ph));
   p.hat = 0.012 * Math.sin(2 * ph - 1.5);
   p.hy = -6e-3 * Math.cos(2 * ph - 0.8);
   p.tsy = 1 + 0.018 * Math.cos(2 * ph + 0.4);
@@ -2668,7 +2695,11 @@ var ACTS = {
   talk: (c) => {
     const p = idle(c), B = 16, q = c.f + c.s * 7, bi = Math.floor(q / B), bt = q % B / B;
     const G = [[0.35, 1.15], [0.62, 1.55], [0.25, 0.78], [0.48, 1.05], [0.76, 1.72], [0.4, 1.4]];
-    const g0 = G[Math.floor(hash2(bi - 1 + c.s) * G.length)], g1 = G[Math.floor(hash2(bi + c.s) * G.length)];
+    const pickG = (bIdx) => {
+      const pool = (bIdx & 1) === 0 ? [0, 2, 4] : [1, 3, 5];
+      return G[pool[Math.floor(hash2(bIdx * 1.37 + c.s) * 3)]];
+    };
+    const g0 = pickG(bi - 1), g1 = pickG(bi);
     const e = sm(bt * 1.45), vel = (g1[1] - g0[1]) * Math.sin(Math.PI * cl(bt * 1.45));
     p.aR = [lerp(g0[0], g1[0], e), lerp(g0[1], g1[1], e), cl(-vel * 0.22, -0.35, 0.35)];
     p.hR = "open";
@@ -2701,9 +2732,9 @@ var ACTS = {
     return p;
   },
   point: (c) => {
-    const p = idle(c), ant = c.lf < 4 ? -0.14 * Math.sin(Math.PI * c.lf / 4) : 0;
-    const e = backOut(cl((c.lf - 2) / 8)), jab = 0.07 * Math.pow(pos(Math.sin(c.f * 0.26 + c.s)), 6);
-    const wLag = -0.18 * Math.sin(Math.PI * cl((c.lf - 2) / 8));
+    const p = idle(c), ant = c.lf < 5 ? -0.14 * Math.sin(Math.PI * c.lf / 5) : 0;
+    const e = backOut(cl((c.lf - 3) / 10)), jab = 0.07 * Math.pow(pos(Math.sin(c.f * 0.26 + c.s)), 6);
+    const wLag = -0.18 * Math.sin(Math.PI * cl((c.lf - 3) / 10));
     p.aR = c.pointUp ? [2.65 * e + ant + jab, 0.12, wLag] : [1.48 * e + ant + jab, 0.14 + 0.12 * (1 - e), wLag];
     p.hR = "point";
     p.aL = blendArm(p.aL, HIP_HAND, sm(c.lf / 8));
@@ -3055,7 +3086,7 @@ function applyCarry(p, c, view, S) {
 }
 function viseme(f, s) {
   const k = Math.floor((f + s * 5) / 3), h = hash2(k * 7.13 + s);
-  if (Math.floor((f + s * 11) / 3) % 6 === 5) return "M";
+  if (k % 6 === 5) return "M";
   return h < 0.12 ? "M" : h < 0.55 ? "A" : h < 0.8 ? "E" : "O";
 }
 var ELBOW_MAX_RAD = 150 * Math.PI / 180; // 150 deg max elbow flexion
@@ -3071,7 +3102,7 @@ function enforceArmLimits(p) {
 function applyPropAnchor(p, c, view, dir, cam, S) {
   const anc = c.propAnchor;
   if (!anc || !anc.pos || !cam) return;
-  const k = anc.weight ?? 1;
+  let k = anc.weight ?? 1;
   if (k <= 0) return;
   const yaw = Math.atan2(cam.x - c.p[0], cam.z - c.p[2]);
   const side = view === "side", sq = Math.sqrt(p.sq), sx = dir * S / sq, sy = S * p.sq;
@@ -3079,8 +3110,28 @@ function applyPropAnchor(p, c, view, dir, cam, S) {
   const hipY = Math.max(drop(p.lL), drop(p.lR)) + p.y, tr = -p.lean + p.tilt;
   const right = [Math.cos(yaw), -Math.sin(yaw)];
   const off = anc.gripOffset || [0, 0, 0];
-  const wx = anc.pos[0] + off[0] - c.p[0], wy = anc.pos[1] + off[1] - c.p[1], wz = anc.pos[2] + off[2] - c.p[2];
+  // Ray-project prop anchor onto the hand's billboard plane (c.p + zArm*S*normal) so screen attach error is 0 px even when prop Z differs from c.p[2]
+  let px = anc.pos[0] + off[0], py = anc.pos[1] + off[1], pz = anc.pos[2] + off[2];
+  const nx = Math.sin(yaw), nz = Math.cos(yaw), zHandOff = (ZT[view]?.body ?? 0.012) + 0.016;
+  const planeX = c.p[0] + nx * zHandOff * S, planeZ = c.p[2] + nz * zHandOff * S;
+  const den = (px - cam.x) * nx + (pz - cam.z) * nz;
+  if (Math.abs(den) > 1e-4) {
+    const kRay = Math.min(3, Math.max(0.3, ((planeX - cam.x) * nx + (planeZ - cam.z) * nz) / den));
+    px = cam.x + (px - cam.x) * kRay;
+    py = cam.y + (py - cam.y) * kRay;
+    pz = cam.z + (pz - cam.z) * kRay;
+  }
+  const wx = px - c.p[0], wy = py - c.p[1], wz = pz - c.p[2];
   const lx = (wx * right[0] + wz * right[1]) / sx - p.x, ly = wy / sy - hipY;
+  // Optional reach-order staging: eyes (f>=0) -> head (f>=3) -> hand (f>=6), 3-frame lead each!
+  if (anc.reachOrder) {
+    const rf = Math.max(0, (c.lf ?? 0) - (anc.startFrame ?? 0));
+    const propDir = cl(lx / 0.5, -1, 1);
+    p.look = lerp(p.look, propDir * 0.85, sm(rf / 4));
+    p.turn = lerp(p.turn, propDir * 0.45, sm((rf - 3) / 5));
+    k *= sm((rf - 6) / 8);
+    if (k <= 1e-4) return;
+  }
   const tx = lx * Math.cos(-tr) - ly * Math.sin(-tr), ty = lx * Math.sin(-tr) + ly * Math.cos(-tr);
   const shA = shoulderFor(c.who, view);
   const solve = (s, shx, st) => {
@@ -3090,16 +3141,27 @@ function applyPropAnchor(p, c, view, dir, cam, S) {
   const hand = anc.hand || "right";
   if (hand === "right" || hand === "both") {
     p.aR = blendArm(p.aR, solve(1, shA.xR, p.stR), k);
+    p.armFrontR = k;
     if (anc.handPose) p.hR = anc.handPose;
   }
   if (hand === "left" || hand === "both") {
     p.aL = blendArm(p.aL, solve(side ? 1 : -1, shA.xL, p.stL), k);
+    p.armFrontL = k;
     if (anc.handPose) p.hL = anc.handPose;
   }
 }
+function stableActorSeed(idOrWho) {
+  const str = String(idOrWho || "man");
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 100;
+}
 function computePose(c, f, view, dir, cam) {
-  const L = LOOKS[c.who], s = c.seed ?? c.who.length * 1.37 + c.p[0] * 3.1 + c.p[2] * 1.7;
-  const ctx = { who: c.who, f, t: f / 30, lf: c.lf ?? f, s, view, pace: c.pace ?? 1.45, dir, pointUp: !!c.pointUp, scale: L.scale ?? 1 };
+  const L = LOOKS[c.who], s = c.seed ?? stableActorSeed(c.id ?? c.who);
+  const ctx = { who: c.who, f, t: f / 30, lf: c.lf ?? f, s, view, pace: c.pace ?? 1.45, dir, pointUp: !!c.pointUp, scale: L.scale ?? 1, walkPhase: c.walkPhase, walkRamp: c.walkRamp };
   let p = (ACTS[c.act ?? "idle"] || ACTS.idle)(ctx);
   p.expr = c.expr ?? "neutral";
   if (c.from && (c.k ?? 1) < 1) {
@@ -3256,8 +3318,8 @@ var Character = ({ c, f, cam, vel, overridePose, scale }) => {
     );
   };
   // Smooth Z-order blend: arms stay BEHIND torso fill by default; blend smoothly IN FRONT only for crossing/carry/prop poses!
-  const frontW_L = p.armFrontL ? (typeof p.armFrontL === "number" ? p.armFrontL : 1) : (c.hold ? 1 : 0);
-  const frontW_R = p.armFrontR ? (typeof p.armFrontR === "number" ? p.armFrontR : 1) : (c.hold || c.propAnchor ? 1 : 0);
+  const frontW_L = p.armFrontL !== void 0 ? (typeof p.armFrontL === "number" ? p.armFrontL : (p.armFrontL ? 1 : 0)) : (c.hold ? 1 : 0);
+  const frontW_R = p.armFrontR !== void 0 ? (typeof p.armFrontR === "number" ? p.armFrontR : (p.armFrontR ? 1 : 0)) : (c.hold || (c.propAnchor && !c.propAnchor.reachOrder) ? 1 : 0);
   const zArmL = p.armFrontHeadL ? Z.head + 0.014 : lerp(Z.aL, Z.body + 0.012, frontW_L);
   const zArmR = p.armFrontHeadR ? Z.head + 0.014 : lerp(Z.aR, Z.body + 0.016, frontW_R);
   const shx = [shAnch.xL, shAnch.xR], hipx = side ? [-0.012, 0.012] : [-SK.HX, SK.HX];

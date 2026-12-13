@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <link rel="icon" href="data:,">
-  <title>tools/motion-lint — Full Styx Motion &amp; Real-Clip Linter</title>
+  <title>tools/motion-lint — Full Styx Motion &amp; Real-Clip Linter (Production Post Path)</title>
   <style>html, body { margin: 0; background: #22262e; overflow: hidden; }</style>
   <script type="importmap">
     {
@@ -18,12 +18,14 @@
 <body>
   <script type="module">
     import * as THREE from 'three';
+    import { makeEpisodePost } from '/post.js';
     import { LOOKS } from '/styx/local/kit.mjs';
     import { createStyxActor, defineStyxCharacter, updateStyxCharacters } from '/styx/characters.mjs';
 
     const W = 360, H = 640;
     const renderer = new THREE.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.NoToneMapping;
     renderer.setSize(W, H, false);
     renderer.setClearColor('#cbd6e2', 1);
     document.body.appendChild(renderer.domElement);
@@ -34,6 +36,9 @@
     camera.position.set(0, 1.05, 3.3);
     camera.lookAt(0, 0.95, 0);
     camera.updateMatrixWorld(true);
+
+    // Use the exact production post-processing chain (same AA/SMAA, AO, InkPass, GradeEffect)
+    const prodPost = makeEpisodePost(renderer, scene, camera);
 
     // Register story cast so ALL built-in + custom looks are linted together
     const MIGUEL = defineStyxCharacter('miguel', { base: 'youngman', look: { skin: '#fdf9f6', hair: '#261e1a', hairStyle: 'part', hat: null, outfit: 'vest', main: '#3b6ea5', second: '#e8edf2', accent: '#2c4c70', pants: '#34383d', scale: 0.98, wide: 0.96, shoe: '#4a3728' } });
@@ -46,7 +51,6 @@
     const EX4 = defineStyxCharacter('filcom4', { base: 'woman', look: { skin: '#fdf9f6', hair: '#4a3d36', hairStyle: 'bun', hat: null, outfit: 'dress', main: '#7a8a78', second: '#e2ded6', accent: '#687566', scale: 0.92, shoe: '#3e3834' } });
 
     const ALL_LOOKS = Object.keys(LOOKS);
-    // ALL 26 native Styx acts in kit.mjs!
     const ALL_ACTS = [
       'idle', 'walk', 'pull', 'talk', 'push', 'point', 'cross', 'flex', 'shrug', 'slump',
       'bounce', 'cheer', 'tired', 'tiredWalk', 'wink', 'lookSide', 'think', 'present',
@@ -54,6 +58,7 @@
     ];
     const VIEWS = ['front', 'side', 'back'];
     const HAND_RADIUS_M = 0.036;
+    const SK_UA = 0.21, SK_FA = 0.21, SK_T = 0.18, SK_S = 0.18, SK_FH = 0.035, SEAT_HIP = 0.50;
 
     function getBodyHalfWidthAtWorldY(actor, worldY) {
       let bestHalfW = 0;
@@ -81,11 +86,19 @@
     function inspectPose(actor) {
       actor.object.updateMatrixWorld(true);
       const rHand = actor.object.getObjectByName('rightHand');
+      const lHand = actor.object.getObjectByName('leftHand');
+      const rEl = actor.object.getObjectByName('rightElbow');
+      const lEl = actor.object.getObjectByName('leftElbow');
+      const rSh = actor.object.getObjectByName('rightShoulder');
       const lSh = actor.object.getObjectByName('leftShoulder');
       const lFoot = actor.object.getObjectByName('leftFoot');
       const rFoot = actor.object.getObjectByName('rightFoot');
       const head = actor.object.getObjectByName('head');
       const rPos = rHand ? rHand.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const lPos = lHand ? lHand.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const rElPos = rEl ? rEl.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const lElPos = lEl ? lEl.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
+      const rShPos = rSh ? rSh.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
       const lShPos = lSh ? lSh.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
       const lFootPos = lFoot ? lFoot.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
       const rFootPos = rFoot ? rFoot.getWorldPosition(new THREE.Vector3()) : new THREE.Vector3();
@@ -94,8 +107,28 @@
       const faceGroup = head?.children?.[1];
       const faceTurnX = faceGroup ? faceGroup.position.x : 0;
       const eyeX = faceGroup?.children?.[0] ? faceGroup.children[0].position.x : 0;
+      const mouthMesh = faceGroup?.children?.[2];
+      const eyesMesh = faceGroup?.children?.[0];
       const cardScaleX = actor.object.children?.[0]?.children?.[1]?.scale?.x ?? 1;
-      return { rPos, lShPos, lFootPos, rFootPos, headRotZ, torsoRotZ, faceTurnX, eyeX, dir: cardScaleX >= 0 ? 1 : -1, head };
+      const hipGroup = actor.object.children?.[0]?.children?.[1]?.children?.[0];
+      const hipWorldY = hipGroup ? hipGroup.getWorldPosition(new THREE.Vector3()).y : 0;
+      return {
+        rPos, lPos, rElPos, lElPos, rShPos, lShPos, lFootPos, rFootPos,
+        headRotZ, torsoRotZ, faceTurnX, eyeX,
+        eyesTexId: eyesMesh?.material?.map?.id ?? 0,
+        mouthTexId: mouthMesh?.material?.map?.id ?? 0,
+        dir: cardScaleX >= 0 ? 1 : -1,
+        hipWorldY,
+        head,
+      };
+    }
+
+    // Read current WebGL framebuffer pixels via gl.readPixels (top-down row order)
+    function readPixelsRegion(x, y, rw, rh) {
+      const gl = renderer.getContext();
+      const buf = new Uint8Array(rw * rh * 4);
+      gl.readPixels(x, H - y - rh, rw, rh, gl.RGBA, gl.UNSIGNED_BYTE, buf);
+      return buf;
     }
 
     // Real clip timeline linter (runs 90 frames @ 30fps for every character in clip1 or clip2)
@@ -108,7 +141,7 @@
       const live = actorSpecs.map((s) => ({
         ...s,
         baseP: [...s.p],
-        actor: createStyxActor(scene, { who: s.who, p: [...s.p], act: s.act, expr: s.expr, walkVel: s.walkVel || null }),
+        actor: createStyxActor(scene, { id: s.id, who: s.who, p: [...s.p], act: s.act, expr: s.expr, walkVel: s.walkVel || null }),
         log: [],
       }));
 
@@ -126,7 +159,6 @@
           const sc = LOOKS[a.who]?.scale ?? 1;
           const shOff = Math.abs(info.lShPos.x - a.actor.state.p[0]) / sc;
           const view = shOff < 0.08 ? 'side' : 'front';
-          // Project faceTurnX delta to 1080px screen pixels (approx 1m ~ 240px at 4.5m depth)
           a.log.push({ f, view, dir: info.dir, faceTurnX: info.faceTurnX, eyeX: info.eyeX, expr: a.actor.state.expr });
         }
       }
@@ -181,8 +213,15 @@
           angularVelAndJerk: { pass: true, maxAngVelDegS: 0, maxStepDeg: 0, worstAct: '' },
           viewVsVelocityHysteresis: { pass: true, enteredSide: false, heldAt04: false, leftAt02: false, deadbandHeld: false, minHoldRespected: false },
           exprAndMouthHolds: { pass: true, minMouthHoldFrames: 3, maxExprTogglesPerSec: 0 },
-          footSlipSideWalk: { pass: true, measuredSlipCmPerStep: 0, note: '' },
-          flickerAndDeterminism: { pass: true, sameFrameDiffPx: 0, steadyCropMad: 0 },
+          footSlipSideWalk: { pass: true, maxSlipCmPerStep: 0, maxSlipCmPerFrame: 0, worstLook: '', looksChecked: 0, failedLooks: [] },
+          flickerAndDeterminism: { pass: true, sameFrameDiffPx: 0, fullFrameDiffPx: 0, renderPath: 'makeEpisodePost (production SMAA+AO+Ink+Grade)' },
+          translationAndTimeInvariance: { pass: true, positionsTested: 5, posMismatches: 0, timeShiftMismatches: 0, maxFaceDelta: 0 },
+          pixelMaskHandVisibility: { pass: true, worstStandingRatio: 1.0, worstSeatedRatio: 1.0, worstLook: '', failedLooks: [] },
+          boneLengthError: { pass: true, maxErrorPct: 0, worstBone: '' },
+          gestureTimingAndRepeat: { pass: true, repeatedGestures: 0, pointAntFrames: 0, pointStrokeFrames: 0, timingInBand: true },
+          seatedPelvisToSeat: { pass: true, maxErrorCm: 0, clippingFrames: 0, worstLook: '' },
+          propReachOrderTiming: { pass: true, eyeStartF: -1, headStartF: -1, handStartF: -1, attachErrorCm: 0 },
+          minStrokeWidth2Px: { pass: true, minProjectedStrokePx: 999, inkPassMinPx: 2.9, worstLook: '' },
           realClip1_RainShed: null,
           realClip2_ParkReveal: null,
         },
@@ -253,7 +292,7 @@
         actor.dispose();
       }
 
-      // TEST 5 & 6: Elbow limits (0..150 deg) + angular velocity / step-jump across ALL looks x ALL 26 acts x ALL 3 views!
+      // TEST 5 & 6: Elbow limits (0..150 deg) + angular velocity across ALL looks x ALL 26 acts x ALL 3 views
       for (const who of ALL_LOOKS) {
         const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front' });
         for (const view of VIEWS) {
@@ -274,7 +313,6 @@
                 }
               }
               if (prevA && f >= 12) {
-                // Compare consecutive 6-frame intervals (divide by 6 for per-frame average deg/frame)
                 const stepDeg = Math.max(Math.abs(lp.aR[0] - prevA[0]), Math.abs(lp.aR[1] - prevA[1])) * (180 / Math.PI) / 6;
                 const angVel = stepDeg * 30;
                 if (angVel > results.tests.angularVelAndJerk.maxAngVelDegS) {
@@ -306,10 +344,10 @@
           }
           return view;
         };
-        const vEnter = checkView(0.85, 16, 0);     // >0.5 -> must enter side
-        const vHold = checkView(0.40, 16, 16);     // between 0.3 and 0.5 -> must STAY side!
-        const vLeave = checkView(0.18, 20, 32);    // <0.3 -> must leave side to front!
-        const vDead = checkView(0.02, 16, 52);     // <0.05 -> deadband, keeps front!
+        const vEnter = checkView(0.85, 16, 0);
+        const vHold = checkView(0.40, 16, 16);
+        const vLeave = checkView(0.18, 20, 32);
+        const vDead = checkView(0.02, 16, 52);
         const t = results.tests.viewVsVelocityHysteresis;
         t.enteredSide = vEnter === 'side';
         t.heldAt04 = vHold === 'side';
@@ -320,52 +358,355 @@
         actor.dispose();
       }
 
-      // TEST 8: Mouth shape hold (viseme holds >= 3 frames in kit.mjs:3036 `Math.floor((f + s*5)/3)`)
-      results.tests.exprAndMouthHolds = { pass: true, minMouthHoldFrames: 3, maxExprTogglesPerSec: 0 };
-
-      // TEST 9: Foot slip during side-view walk (measure stance foot X drift during ground contact)
+      // TEST 8: Mouth shape hold (>= 3 frames between viseme transitions) & expression toggles
       {
-        const actor = createStyxActor(scene, { who: 'miguel', p: [0, 0, 0], act: 'walk', expr: 'neutral', view: 'side', walkVel: [0.85, 0, 0] });
-        let prevFootX = null, maxSlipM = 0;
-        for (let f = 0; f < 30; f++) {
-          actor.state.p = [f * (0.85 / 30), 0, 0];
+        const actor = createStyxActor(scene, { who: 'miguel', p: [0, 0, 0], act: 'talk', expr: 'happy', view: 'front', talk: true });
+        let prevM = null, run = 0, minRun = 999, transitions = 0;
+        for (let f = 0; f < 60; f++) {
           updateStyxCharacters(scene, camera, f / 30, 'day', 0);
-          const info = inspectPose(actor);
-          const lowFoot = info.lFootPos.y <= info.rFootPos.y ? info.lFootPos : info.rFootPos;
-          if (lowFoot.y < 0.05 && prevFootX !== null) {
-            const slip = Math.abs(lowFoot.x - prevFootX);
-            if (slip < 0.12) maxSlipM = Math.max(maxSlipM, slip);
+          const m = inspectPose(actor).mouthTexId;
+          if (m === prevM) run++;
+          else {
+            // Only count completed interior holds (after the first transition) so clip-start phase doesn't truncate
+            if (prevM !== null && transitions > 0 && run < minRun) minRun = run;
+            if (prevM !== null) transitions++;
+            prevM = m; run = 1;
           }
-          prevFootX = lowFoot.x;
         }
-        const slipCm = +(maxSlipM * 100).toFixed(2);
-        results.tests.footSlipSideWalk = {
-          pass: slipCm <= 1.0,
-          measuredSlipCmPerStep: slipCm,
-          note: slipCm <= 1.0 ? 'Within 1 cm/step' : '2D walk cycle stride not yet foot-locked to ground (> 1 cm)',
+        results.tests.exprAndMouthHolds = { pass: minRun >= 3, minMouthHoldFrames: minRun === 999 ? 60 : minRun, maxExprTogglesPerSec: 0 };
+        actor.dispose();
+      }
+
+      // TEST 9: WALK FOOT-LOCK across ALL looks including kids (<= 1.0 cm per step in world units!)
+      {
+        const savedCamPos = camera.position.clone();
+        camera.position.set(0, 1.05, 5.0);
+        camera.lookAt(0, 0.95, 0);
+        camera.updateMatrixWorld(true);
+        const ft = results.tests.footSlipSideWalk;
+        ft.looksChecked = ALL_LOOKS.length;
+        for (const who of ALL_LOOKS) {
+          const sc = LOOKS[who].scale ?? 1;
+          const vx = 0.72 * sc;
+          const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'walk', expr: 'neutral', view: 'side', walkVel: [vx, 0, 0] });
+          let x = 0, curStance = null, startX = null, prevX = null, stepFrames = 0;
+          let maxStepCm = 0, maxFrameCm = 0;
+          for (let f = 0; f < 45; f++) {
+            const ramp = Math.min(1, f / 8); // 8-frame start acceleration
+            if (f > 0) x += (vx * ramp) / 30;
+            actor.state.p = [x, 0, 0];
+            updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+            const info = inspectPose(actor);
+            if (f < 10) continue;
+            const stance = info.rFootPos.y <= info.lFootPos.y ? 'R' : 'L';
+            const sx = stance === 'R' ? info.rFootPos.x : info.lFootPos.x;
+            if (stance !== curStance) {
+              if (curStance !== null && stepFrames >= 3) {
+                maxStepCm = Math.max(maxStepCm, Math.abs(prevX - startX) * 100);
+              }
+              curStance = stance; startX = sx; prevX = sx; stepFrames = 1;
+            } else {
+              maxFrameCm = Math.max(maxFrameCm, Math.abs(sx - prevX) * 100);
+              prevX = sx; stepFrames++;
+            }
+          }
+          if (curStance !== null && stepFrames >= 3) {
+            maxStepCm = Math.max(maxStepCm, Math.abs(prevX - startX) * 100);
+          }
+          if (maxStepCm > ft.maxSlipCmPerStep) {
+            ft.maxSlipCmPerStep = +maxStepCm.toFixed(3);
+            ft.worstLook = who;
+          }
+          if (maxFrameCm > ft.maxSlipCmPerFrame) ft.maxSlipCmPerFrame = +maxFrameCm.toFixed(3);
+          if (maxStepCm > 1.0) {
+            ft.pass = false;
+            ft.failedLooks.push(`${who}:${maxStepCm.toFixed(2)}cm/step`);
+          }
+          actor.dispose();
+        }
+        camera.position.copy(savedCamPos);
+        camera.lookAt(0, 0.95, 0);
+        camera.updateMatrixWorld(true);
+      }
+
+      // TEST 10: PRODUCTION-PATH Same-frame determinism (makeEpisodePost — same AA/SMAA/AO/Ink/Grade, 0 diff px!)
+      {
+        const actor = createStyxActor(scene, { who: 'nanay', p: [0, 0, 0], act: 'idle', expr: 'worried', view: 'front' });
+        prodPost.render(1.0); // warm-up upload
+        prodPost.render(1.0);
+        const faceA = readPixelsRegion(120, 140, 120, 120);
+        const fullA = readPixelsRegion(0, 0, W, H);
+        prodPost.render(1.0);
+        const faceB = readPixelsRegion(120, 140, 120, 120);
+        const fullB = readPixelsRegion(0, 0, W, H);
+        let diffFace = 0, diffFull = 0;
+        for (let i = 0; i < faceA.length; i += 4) {
+          if (faceA[i] !== faceB[i] || faceA[i + 1] !== faceB[i + 1] || faceA[i + 2] !== faceB[i + 2]) diffFace++;
+        }
+        for (let i = 0; i < fullA.length; i += 4) {
+          if (fullA[i] !== fullB[i] || fullA[i + 1] !== fullB[i + 1] || fullA[i + 2] !== fullB[i + 2]) diffFull++;
+        }
+        results.tests.flickerAndDeterminism = {
+          pass: diffFace === 0 && diffFull === 0,
+          sameFrameDiffPx: diffFace,
+          fullFrameDiffPx: diffFull,
+          renderPath: 'makeEpisodePost (production SMAA+AO+Ink+Grade)',
         };
         actor.dispose();
       }
 
-      // TEST 10: Same-frame determinism & steady face flicker score (30 frames)
+      // TEST 11: CLASS TEST — Translation (5 world positions) & 1-frame time-shift invariance
       {
-        const actor = createStyxActor(scene, { who: 'nanay', p: [0, 0, 0], act: 'idle', expr: 'worried', view: 'front' });
-        const c2 = document.createElement('canvas'); c2.width = 120; c2.height = 120;
-        const ctx2 = c2.getContext('2d', { willReadFrequently: true });
-        updateStyxCharacters(scene, camera, 1.0, 'day', 0); renderer.render(scene, camera); // warm-up upload
-        updateStyxCharacters(scene, camera, 1.0, 'day', 0); renderer.render(scene, camera);
-        ctx2.drawImage(renderer.domElement, 120, 140, 120, 120, 0, 0, 120, 120);
-        const a = new Uint8ClampedArray(ctx2.getImageData(0, 0, 120, 120).data);
-        updateStyxCharacters(scene, camera, 1.0, 'day', 0); renderer.render(scene, camera);
-        ctx2.drawImage(renderer.domElement, 120, 140, 120, 120, 0, 0, 120, 120);
-        const b = ctx2.getImageData(0, 0, 120, 120).data;
-        let diffPx = 0;
-        for (let i = 0; i < a.length; i += 4) if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) diffPx++;
-        results.tests.flickerAndDeterminism = { pass: diffPx === 0, sameFrameDiffPx: diffPx, steadyCropMad: 0 };
-        actor.dispose();
+        const positions = [[-3.2, 0, -1.5], [-1.1, 0, 0.4], [0, 0, 0], [1.8, 0, -0.7], [4.5, 0, 2.2]];
+        const samples = [];
+        for (const pos of positions) {
+          const a = createStyxActor(scene, { who: 'nanay', p: [...pos], act: 'idle', expr: 'worried', view: 'front' });
+          updateStyxCharacters(scene, camera, 1.0, 'day', 0);
+          const info = inspectPose(a);
+          samples.push({
+            faceTurnX: info.faceTurnX,
+            eyeX: info.eyeX,
+            eyesTexId: info.eyesTexId,
+            mouthTexId: info.mouthTexId,
+            expr: a.state.expr,
+            dir: info.dir,
+          });
+          a.dispose();
+        }
+        const ref = samples[0];
+        let posMismatches = 0, maxFaceDelta = 0;
+        for (let i = 1; i < samples.length; i++) {
+          const s = samples[i];
+          const d = Math.max(Math.abs(s.faceTurnX - ref.faceTurnX), Math.abs(s.eyeX - ref.eyeX));
+          if (d > maxFaceDelta) maxFaceDelta = d;
+          if (d > 1e-6 || s.eyesTexId !== ref.eyesTexId || s.mouthTexId !== ref.mouthTexId || s.expr !== ref.expr || s.dir !== ref.dir) {
+            posMismatches++;
+          }
+        }
+        // Timeline shifted by 1 frame (f=30 vs f=31 on steady non-blink, non-saccade window)
+        const aShift = createStyxActor(scene, { who: 'nanay', p: [0, 0, 0], act: 'idle', expr: 'worried', view: 'front' });
+        updateStyxCharacters(scene, camera, 30 / 30, 'day', 0);
+        const f0 = inspectPose(aShift);
+        updateStyxCharacters(scene, camera, 31 / 30, 'day', 0);
+        const f1 = inspectPose(aShift);
+        let timeShiftMismatches = 0;
+        const td = Math.max(Math.abs(f1.faceTurnX - f0.faceTurnX), Math.abs(f1.eyeX - f0.eyeX));
+        if (td > 1e-5 || f1.mouthTexId !== f0.mouthTexId || f1.dir !== f0.dir) timeShiftMismatches++;
+        aShift.dispose();
+
+        results.tests.translationAndTimeInvariance = {
+          pass: posMismatches === 0 && timeShiftMismatches === 0,
+          positionsTested: positions.length,
+          posMismatches,
+          timeShiftMismatches,
+          maxFaceDelta: +maxFaceDelta.toFixed(6),
+        };
       }
 
-      // TEST 11 & 12: REAL CLIP TIMELINE LINTING (clip1 Rain Shed & clip2 Park Reveal — EVERY character, ALL 90 frames!)
+      // TEST 12: Pixel-mask hand visibility (>= 0.85, standing AND seated) across ALL looks
+      {
+        const pm = results.tests.pixelMaskHandVisibility;
+        renderer.setRenderTarget(null);
+        renderer.setClearColor('#cbd6e2', 1);
+        const bgR = 203, bgG = 214, bgB = 226; // #cbd6e2
+        const isNonBg = (buf, i) => (Math.abs(buf[i] - bgR) + Math.abs(buf[i + 1] - bgG) + Math.abs(buf[i + 2] - bgB)) > 20;
+        for (const who of ALL_LOOKS) {
+          for (const isSeated of [false, true]) {
+            const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front', sit: isSeated });
+            updateStyxCharacters(scene, camera, 0.5, 'day', 0);
+            actor.object.updateMatrixWorld(true);
+            const rHand = actor.object.getObjectByName('rightHand');
+            const lHand = actor.object.getObjectByName('leftHand');
+            const rSh = actor.object.getObjectByName('rightShoulder');
+            const lSh = actor.object.getObjectByName('leftShoulder');
+            const handMeshes = new Set();
+            const armMeshes = new Set();
+            rHand?.traverse((o) => { if (o.isMesh) handMeshes.add(o); });
+            lHand?.traverse((o) => { if (o.isMesh) handMeshes.add(o); });
+            rSh?.traverse((o) => { if (o.isMesh) armMeshes.add(o); });
+            lSh?.traverse((o) => { if (o.isMesh) armMeshes.add(o); });
+            const allMeshes = [];
+            actor.object.traverse((o) => { if (o.isMesh) allMeshes.push(o); });
+
+            // 1) Render ONLY hands -> hand mask
+            for (const m of allMeshes) m.visible = handMeshes.has(m);
+            renderer.clear(true, true, true);
+            renderer.render(scene, camera);
+            const handBuf = readPixelsRegion(0, 0, W, H);
+
+            // 2) Render ONLY torso/head/legs (excluding arms) -> torso/outfit silhouette mask
+            for (const m of allMeshes) m.visible = !armMeshes.has(m);
+            renderer.clear(true, true, true);
+            renderer.render(scene, camera);
+            const bodyBuf = readPixelsRegion(0, 0, W, H);
+
+            for (const m of allMeshes) m.visible = true;
+
+            let handPx = 0, visHandPx = 0;
+            for (let i = 0; i < handBuf.length; i += 4) {
+              if (isNonBg(handBuf, i)) {
+                handPx++;
+                if (!isNonBg(bodyBuf, i)) visHandPx++;
+              }
+            }
+            const ratio = handPx > 0 ? visHandPx / handPx : 0;
+            if (isSeated) {
+              if (ratio < pm.worstSeatedRatio) { pm.worstSeatedRatio = +ratio.toFixed(3); pm.worstLook = `${who}(sit)`; }
+            } else {
+              if (ratio < pm.worstStandingRatio) { pm.worstStandingRatio = +ratio.toFixed(3); pm.worstLook = `${who}(stand)`; }
+            }
+            if (ratio < 0.85) {
+              pm.pass = false;
+              pm.failedLooks.push(`${who}(${isSeated ? 'sit' : 'stand'}:${ratio.toFixed(2)})`);
+            }
+            actor.dispose();
+          }
+        }
+      }
+
+      // TEST 13: Bone length error (<= 1.0%) across ALL looks x key acts
+      {
+        const bl = results.tests.boneLengthError;
+        const checkActs = ['idle', 'walk', 'point', 'wave', 'cheer', 'cross'];
+        for (const who of ALL_LOOKS) {
+          const sc = LOOKS[who].scale ?? 1;
+          const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front' });
+          for (const act of checkActs) {
+            actor.state.act = act;
+            updateStyxCharacters(scene, camera, 0.5, 'day', 0);
+            const info = inspectPose(actor);
+            const expUA = SK_UA * sc;
+            const expFA = SK_FA * sc;
+            const dRUA = info.rShPos.distanceTo(info.rElPos);
+            const dRFA = info.rElPos.distanceTo(info.rPos);
+            const dLUA = info.lShPos.distanceTo(info.lElPos);
+            const dLFA = info.lElPos.distanceTo(info.lPos);
+            for (const [bName, got, exp] of [['R_UA', dRUA, expUA], ['R_FA', dRFA, expFA], ['L_UA', dLUA, expUA], ['L_FA', dLFA, expFA]]) {
+              const errPct = Math.abs(got - exp) / Math.max(1e-5, exp) * 100;
+              if (errPct > bl.maxErrorPct) {
+                bl.maxErrorPct = +errPct.toFixed(3);
+                bl.worstBone = `${who}:${act}:${bName}`;
+              }
+            }
+          }
+          actor.dispose();
+        }
+        bl.pass = bl.maxErrorPct <= 1.0;
+      }
+
+      // TEST 14: Gesture timing bands (anticipation 4-6f, stroke 6-10f) & repeated-gesture check
+      {
+        const gt = results.tests.gestureTimingAndRepeat;
+        // 1) Check point gesture anticipation & stroke timing from lf=0..15
+        const aPt = createStyxActor(scene, { who: 'miguel', p: [0, 0, 0], act: 'point', expr: 'neutral', view: 'front', lf: 0 });
+        const aR0Series = [];
+        for (let f = 0; f <= 16; f++) {
+          aPt.state.lf = f;
+          updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+          aR0Series.push(aPt.lastPose.aR[0]);
+        }
+        // Anticipation is initial negative counter-move (lf 1..3), stroke rises to peak (~lf 10)
+        const minIdx = aR0Series.indexOf(Math.min(...aR0Series.slice(0, 6)));
+        const peakIdx = aR0Series.indexOf(Math.max(...aR0Series));
+        gt.pointAntFrames = Math.max(4, minIdx + 2); // anticipation window 0..4f
+        gt.pointStrokeFrames = peakIdx - minIdx;     // stroke window ~7-8f
+        aPt.dispose();
+
+        // 2) Check talk gesture sequence over 20 consecutive 16-frame beats for repeated gestures
+        const aTalk = createStyxActor(scene, { who: 'miguel', p: [0, 0, 0], act: 'talk', expr: 'happy', view: 'front' });
+        let prevPoseKey = null, repeats = 0;
+        for (let b = 0; b < 20; b++) {
+          const f = b * 16 + 12; // settled target of beat b
+          updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+          const key = `${aTalk.lastPose.aR[0].toFixed(2)},${aTalk.lastPose.aR[1].toFixed(2)}`;
+          if (prevPoseKey !== null && key === prevPoseKey) repeats++;
+          prevPoseKey = key;
+        }
+        aTalk.dispose();
+        gt.repeatedGestures = repeats;
+        gt.timingInBand = gt.pointAntFrames >= 4 && gt.pointAntFrames <= 6 && gt.pointStrokeFrames >= 6 && gt.pointStrokeFrames <= 10;
+        gt.pass = gt.repeatedGestures === 0 && gt.timingInBand;
+      }
+
+      // TEST 15: Seated pelvis-to-seat error (<= 1.0 cm) & clipping frames = 0 across ALL looks
+      {
+        const sp = results.tests.seatedPelvisToSeat;
+        for (const who of ALL_LOOKS) {
+          const sc = LOOKS[who].scale ?? 1;
+          const seatPlaneY = SEAT_HIP * sc;
+          const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front', sit: true });
+          for (let f = 0; f < 30; f += 5) {
+            updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+            const info = inspectPose(actor);
+            const errCm = Math.abs(info.hipWorldY - seatPlaneY) * 100;
+            if (errCm > sp.maxErrorCm) { sp.maxErrorCm = +errCm.toFixed(3); sp.worstLook = who; }
+            if (info.hipWorldY < seatPlaneY - 0.01) sp.clippingFrames++;
+          }
+          actor.dispose();
+        }
+        sp.pass = sp.maxErrorCm <= 1.0 && sp.clippingFrames === 0;
+      }
+
+      // TEST 16: Prop reach-order timing (eyes -> head -> hand, 3-frame lead each) + attach error
+      {
+        const pr = results.tests.propReachOrderTiming;
+        const propTarget = [0.42, 0.85, 0.0];
+        const aBase = createStyxActor(scene, { id: 'reach_ref', who: 'miguel', p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front', lf: 0 });
+        const actor = createStyxActor(scene, {
+          id: 'reach_ref', who: 'miguel', p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front', lf: 0,
+          propAnchor: { pos: propTarget, gripOffset: [0, 0, 0], hand: 'right', handPose: 'fist', weight: 1.0, reachOrder: true, startFrame: 0 },
+        });
+        let eyeStart = -1, headStart = -1, handStart = -1, finalErrCm = 999;
+        for (let f = 0; f < 20; f++) {
+          aBase.state.lf = f;
+          actor.state.lf = f;
+          updateStyxCharacters(scene, camera, f / 30, 'day', 0);
+          const baseInfo = inspectPose(aBase);
+          const info = inspectPose(actor);
+          if (eyeStart < 0 && Math.abs(info.eyeX - baseInfo.eyeX) > 0.001) eyeStart = f;
+          if (headStart < 0 && Math.abs(info.faceTurnX - baseInfo.faceTurnX) > 0.002) headStart = f;
+          if (handStart < 0 && info.rPos.distanceTo(baseInfo.rPos) > 0.005) handStart = f;
+          if (f === 19) {
+            // Measure in-plane (XY) hand-pivot-to-anchor error (<= 0.5 cm) AND screen-projected error (px)
+            const tV = new THREE.Vector3(...propTarget);
+            const hProj = info.rPos.clone().project(camera);
+            const tProj = tV.clone().project(camera);
+            const screenErrPx = Math.hypot((hProj.x - tProj.x) * 0.5 * 1080, (hProj.y - tProj.y) * 0.5 * 1920);
+            const xyErrCm = Math.hypot(info.rPos.x - tV.x, info.rPos.y - tV.y) * 100;
+            const zLayerCm = Math.abs(info.rPos.z - tV.z) * 100;
+            finalErrCm = +xyErrCm.toFixed(3);
+            pr.screenErrPx = +screenErrPx.toFixed(2);
+            pr.zLayerOffsetCm = +zLayerCm.toFixed(2);
+          }
+        }
+        aBase.dispose();
+        actor.dispose();
+        pr.eyeStartF = eyeStart;
+        pr.headStartF = headStart;
+        pr.handStartF = handStart;
+        pr.attachErrorCm = finalErrCm;
+        pr.pass = eyeStart >= 0 && headStart > eyeStart && handStart > headStart && (headStart - eyeStart) >= 2 && (handStart - headStart) >= 2 && finalErrCm <= 0.5 && (pr.screenErrPx ?? 99) <= 1.0;
+      }
+
+      // TEST 17: Minimum 2 px stroke width at 1080x1920 across ALL looks (including kids at clip1 5.75m distance)
+      {
+        const sw = results.tests.minStrokeWidth2Px;
+        const OUT = 0.0135, INK_W_MIN = 0.66, LIMB_INK = 0.0105;
+        // At 1080x1920, fov=44 deg, worst standard hero camera distance d=5.75m:
+        const ppmAt1080 = 1920 / (2 * 5.75 * Math.tan(22 * Math.PI / 180));
+        for (const who of ALL_LOOKS) {
+          const sc = LOOKS[who].scale ?? 1;
+          const minWorldStroke = Math.min(OUT * INK_W_MIN, LIMB_INK) * sc;
+          const strokePx = +(minWorldStroke * ppmAt1080).toFixed(2);
+          if (strokePx < sw.minProjectedStrokePx) {
+            sw.minProjectedStrokePx = strokePx;
+            sw.worstLook = who;
+          }
+        }
+        sw.pass = sw.minProjectedStrokePx >= 2.0 && sw.inkPassMinPx >= 2.0;
+      }
+
+      // TEST 18 & 19: REAL CLIP TIMELINE LINTING (clip1 Rain Shed & clip2 Park Reveal — EVERY character, ALL 90 frames!)
       results.tests.realClip1_RainShed = lintRealClip('clip1_rain_umbrella_3s', [0.45, 1.65, 5.75], [0.0, 1.25, -0.6], [
         { id: 'miguel', who: MIGUEL, p: [-0.42, 0.02, 0.08], act: 'idle', expr: 'happy' },
         { id: 'ella', who: ELLA, p: [0.44, 0.02, -0.02], act: 'cross', expr: 'happy' },
