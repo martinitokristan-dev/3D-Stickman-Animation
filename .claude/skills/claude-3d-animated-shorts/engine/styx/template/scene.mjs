@@ -7,6 +7,7 @@ import {addStyxLighting} from '/styx/lighting.mjs';
 const query=new URLSearchParams(location.search);
 const width=Number(query.get('w'))||540, height=Number(query.get('h'))||960;
 const renderer=new THREE.WebGLRenderer({preserveDrawingBuffer:true,antialias:true,powerPreference:'high-performance'});
+renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.setSize(width,height);
 document.body.appendChild(renderer.domElement);
 const scene=new THREE.Scene();

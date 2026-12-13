@@ -46,7 +46,7 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
       c = mix(c, c * uShTint, (1.0 - l) * uTeal); c = mix(c, c * vec3(1.14, 1.0, 0.82), l * uWarm);
       c = (c - 0.5) * uCon + 0.5; c = mix(vec3(dot(c, vec3(0.299,0.587,0.114))), c, uSat);
       float v = smoothstep(1.05, 0.3, length((uv - 0.5) * vec2(1.0, 1.25))); c *= mix(uVig, 1.0, v);
-      c = c * 0.95 * uMul + uLift; c += (h(uv * uRes + uTime * 60.0) - 0.5) * 0.03; c *= 1.0 - uFade;
+      c = c * 0.95 * uMul + uLift; c += (h(uv * uRes) - 0.5) * 0.018; c *= 1.0 - uFade;
       outputColor = vec4(toL(clamp(c, 0.0, 1.0)), inputColor.a); }`;
   class GradeEffect extends Effect { constructor() { super('GradeEffect', frag, { blendFunction: BlendFunction.NORMAL, uniforms: U }); } }
   const gradeE = new GradeEffect();
@@ -90,7 +90,7 @@ export function makePost({ renderer, scene, camera, W, H, RAYS_GLSL }) {
     lensPre.enabled=focusEnabled;
     lensMain.enabled=focusEnabled;
     uniforms.uExp.value=renderer.toneMappingExposure || exposure;
-    composer.render();
+    composer.render(1 / 30);
   }
   // The shared compositor already provides Styx ambient occlusion.
   const addAO=async (_options={})=>ao;

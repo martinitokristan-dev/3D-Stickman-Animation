@@ -24,9 +24,20 @@ function record(scene, options) {
   return actor;
 }
 
+function stableActorSeed(idOrWho) {
+  const str = String(idOrWho || 'man');
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 100;
+}
+
 export function createStyxActor(scene, person) {
   if (!Object.hasOwn(LOOKS,person.who)) throw new Error('Unknown Styx character: '+person.who);
-  const actor = record(scene,{person});
+  const initSeed = person.seed ?? stableActorSeed(person.id ?? person.who);
+  const actor = record(scene,{person, _seed: initSeed});
   return {
     state: person,
     get object() { return actor.slot; },
@@ -151,7 +162,125 @@ export function updateStyxCharacters(scene, camera, seconds, tod='day', mood=0) 
       ? { ...person, from: { act: actor._actTrack.prevAct, expr: actor._actTrack.prevExpr }, k: elapsed / blendFrames, lf: elapsed }
       : { ...person, lf: person.lf ?? elapsed };
 
-    const visual=withCardTree(cache,()=>Character({c:personWithBlend,f:frame,cam:cameraPosition,vel:actor.velocity,overridePose:poseInput,scale}));
+    // Author-first velocity with 6-8 frame low-pass filter, hysteresis (>0.5 enter side, <0.3 leave),
+    // <0.05 deadband, 12-frame minimum hold (unless scriptedTurn), and 7-frame turn blend!
+    let rawVel = actor.velocity || (Array.isArray(person.walkVel) ? { x: person.walkVel[0], z: person.walkVel[2] } : null);
+    if (!rawVel && Array.isArray(person.p)) {
+      if (actor._prevPos && actor._prevSec !== undefined) {
+        const dt = seconds - actor._prevSec;
+        if (dt > 1e-4 && dt < 0.5) {
+          rawVel = { x: (person.p[0] - actor._prevPos[0]) / dt, z: (person.p[2] - actor._prevPos[2]) / dt };
+        } else if (Math.abs(dt) <= 1e-4 && actor._lpVel) {
+          rawVel = actor._lpVel;
+        }
+      }
+      actor._prevPos = [...person.p];
+      actor._prevSec = seconds;
+    }
+    if (!actor._lpVel) actor._lpVel = rawVel ? { x: rawVel.x, z: rawVel.z } : { x: 0, z: 0 };
+    else if (rawVel) {
+      const alpha = 0.25; // ~7-frame low-pass filter
+      actor._lpVel.x += (rawVel.x - actor._lpVel.x) * alpha;
+      actor._lpVel.z += (rawVel.z - actor._lpVel.z) * alpha;
+    }
+
+    // Hysteresis view & facing state machine (12-frame min hold, 7-frame turn blend)
+    if (!actor._viewTrack) {
+      actor._viewTrack = {
+        view: (person.view && person.view !== 'auto') ? person.view : 'front',
+        dir: person.dir ?? 1,
+        lastViewChangeF: frame - 100,
+        lastDirChangeF: frame - 100,
+      };
+    }
+    const vt = actor._viewTrack;
+    const yawCam = Array.isArray(person.p) ? Math.atan2(cameraPosition.x - person.p[0], cameraPosition.z - person.p[2]) : 0;
+    const latVx = actor._lpVel.x * Math.cos(yawCam) - actor._lpVel.z * Math.sin(yawCam);
+    const fwdVz = actor._lpVel.x * Math.sin(yawCam) + actor._lpVel.z * Math.cos(yawCam);
+    const speed = Math.hypot(actor._lpVel.x, actor._lpVel.z);
+
+    if ((!person.view || person.view === 'auto') && speed >= 0.05) {
+      const canToggleView = person.scriptedTurn || Math.abs(frame - vt.lastViewChangeF) >= 12;
+      let desiredView = vt.view;
+      if (vt.view !== 'side' && Math.abs(latVx) > 0.5) desiredView = 'side';
+      else if (vt.view === 'side' && Math.abs(latVx) < 0.3) desiredView = fwdVz >= 0 ? 'front' : 'back';
+      if (desiredView !== vt.view && canToggleView) {
+        vt.view = desiredView;
+        vt.lastViewChangeF = frame;
+      }
+      const canFlipDir = person.scriptedTurn || Math.abs(frame - vt.lastDirChangeF) >= 12;
+      if (Math.abs(latVx) > 0.15) {
+        const desiredDir = latVx >= 0 ? 1 : -1;
+        if (desiredDir !== vt.dir && canFlipDir) {
+          vt.dir = desiredDir;
+          vt.lastDirChangeF = frame;
+        }
+      }
+    } else if (person.view && person.view !== 'auto') {
+      vt.view = person.view;
+    }
+    if (person.dir !== undefined && (person.scriptedTurn || Math.abs(frame - vt.lastDirChangeF) >= 12)) {
+      if (person.dir !== vt.dir) { vt.dir = person.dir; vt.lastDirChangeF = frame; }
+    }
+
+    // Distance-driven walk phase (phase += distance / stepLen, stepLen = 0.90 * legLen)
+    // + 8-frame start/stop acceleration ramp (within 6-10 frame spec)
+    const isWalkAct = curAct === 'walk' || curAct === 'tiredWalk' || curAct === 'pull' || curAct === 'push';
+    const actorScale = (LOOKS[person.who]?.scale ?? 1) * scale;
+    const stepLenWorld = 0.36 * 0.90 * actorScale; // 0.90 x leg length (SK.T + SK.S = 0.36)
+    if (!actor._walkTrack) {
+      actor._walkTrack = {
+        phase: 0,
+        ramp: isWalkAct ? 0 : 0,
+        lastP: Array.isArray(person.p) ? [...person.p] : [0, 0, 0],
+        lastSec: seconds,
+      };
+    }
+    const wt = actor._walkTrack;
+    const dtW = seconds - wt.lastSec;
+    if (dtW > 1e-6 && dtW < 0.5) {
+      const curP = Array.isArray(person.p) ? person.p : wt.lastP;
+      const dxW = curP[0] - wt.lastP[0];
+      const dzW = curP[2] - wt.lastP[2];
+      const dsHoriz = Math.hypot(dxW, dzW);
+      const dsSide = Math.abs(dxW * Math.cos(yawCam) - dzW * Math.sin(yawCam));
+      const resolvedViewNow = (person.view && person.view !== 'auto') ? person.view : vt.view;
+      const ds = (resolvedViewNow === 'side' && dsSide > 1e-6) ? dsSide : dsHoriz;
+      if (isWalkAct) {
+        wt.ramp = Math.min(1, wt.ramp + (dtW * 30) / 8); // 8-frame start acceleration
+        if (ds > 1e-6) {
+          wt.phase += ds / Math.max(0.05, stepLenWorld);
+        } else {
+          const nomSpeed = Math.hypot(actor._lpVel.x, actor._lpVel.z) || (1.8 * stepLenWorld);
+          wt.phase += (nomSpeed * dtW * Math.max(0.25, wt.ramp)) / Math.max(0.05, stepLenWorld);
+        }
+      } else {
+        wt.ramp = Math.max(0, wt.ramp - (dtW * 30) / 8); // 8-frame stop settle
+        if (ds > 1e-6 && wt.ramp > 0.01) {
+          wt.phase += ds / Math.max(0.05, stepLenWorld);
+        }
+      }
+      wt.lastP = [...curP];
+      wt.lastSec = seconds;
+    } else if (dtW < -1e-6 || dtW >= 0.5) {
+      wt.lastP = Array.isArray(person.p) ? [...person.p] : wt.lastP;
+      wt.lastSec = seconds;
+    }
+
+    // Smooth 7-frame turn blend after a view/dir transition
+    const turnElapsed = Math.max(0, frame - Math.max(vt.lastViewChangeF, vt.lastDirChangeF));
+    const turnBlend = turnElapsed < 7 ? (turnElapsed / 7) : 1;
+    const resolvedPerson = {
+      ...personWithBlend,
+      seed: person.seed ?? actor._seed,
+      view: (person.view && person.view !== 'auto') ? person.view : vt.view,
+      dir: vt.dir,
+      turnBlend,
+      walkPhase: wt.phase,
+      walkRamp: wt.ramp,
+    };
+
+    const visual=withCardTree(cache,()=>Character({c:resolvedPerson,f:frame,cam:cameraPosition,vel:actor._lpVel,overridePose:poseInput,scale}));
     if (diagnostics) diagnostics.push({who:person.who,p:person.p,meshes:cache.meshes.length,inView:slot.visible,pose:poseSnapshot});
     if (visual.parent!==slot) {
       slot.clear();

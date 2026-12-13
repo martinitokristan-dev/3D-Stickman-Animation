@@ -3,6 +3,15 @@
 !/.agents/
 !/.claude/
 !/.github/
+!/docs/
+!/tools/
+
+# Keep heavy review/render outputs out of main (only code, docs, small golden reference stills)
+/review/
+review/**/*.mp4
+review/**/*.png
+review/**/*.jpg
+review/**/*.json
 
 /*.mp4
 /*.webm
