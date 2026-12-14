@@ -3181,15 +3181,17 @@ function computePose(c, f, view, dir, cam) {
   if (c.basket && !c.hold) applyCarry(p, c, view, L.scale ?? 1);
   enforceArmLimits(p);
   if (c.sit) {
+    const S_eff = (L.scale ?? 1) * (c.scale ?? 1);
+    const targetHipLocal = c.seatY !== void 0 ? (c.seatY - (c.p?.[1] ?? 0)) / S_eff : SEAT_HIP;
     if (view === "side") {
       p.lL = [-1.45, 1.4, 0, 0];
       p.lR = [-1.4, 1.35, 0, 0];
     } else {
-      p.lL = [0.16, 0, 0, 0.82];
-      p.lR = [0.16, 0, 0, 0.82];
+      p.lL = [0.08, 0, 0, 0.62];
+      p.lR = [0.08, 0, 0, 0.62];
     }
     const dr = (l) => SK.T * (1 - l[3]) * Math.cos(l[0]) + SK.S * Math.cos(l[0] + l[1]) + SK.FH;
-    p.y += SEAT_HIP - Math.max(dr(p.lL), dr(p.lR));
+    p.y += targetHipLocal - Math.max(dr(p.lL), dr(p.lR));
   }
   if (view !== "side") {
     let g = null;
@@ -3327,9 +3329,12 @@ var Character = ({ c, f, cam, vel, overridePose, scale }) => {
   const turn = side ? 1.15 : p.turn, rx = SK.RX * hk, ry = SK.RY * hk;
   const hat = hatTex(c.who, view);
   const drip = f * 4e-3 % 0.09;
+  const seatLegZ = c.sit && !side && !back ? (c.seatDepth ?? 0.27) / S : 0;
+  const seatLegY = c.sit && !side && !back ? 0.055 : 0;
+  const seatBodyY = c.sit && !side && !back ? 0.03 : 0;
   const el = (
     // LINE-AGENT: built while setInkFlip(dir) is active, then reset
-    /* @__PURE__ */ node("group", { position: c.p, rotation: [0, yaw, 0] }, /* @__PURE__ */ node("mesh", { geometry: blobGeo, material: blobMat, rotation: [-Math.PI / 2, 0, 0], position: [0, 6e-3, 0], scale: [0.27 * S, 0.15 * S, 1] }), /* @__PURE__ */ node("group", { scale: [dir * S / Math.sqrt(p.sq), S * p.sq, S] }, /* @__PURE__ */ node("group", { position: [0, hipY, 0] }, leg(p.lL, sg, hipx[0], Z.lL, side), leg(p.lR, 1, hipx[1], Z.lR, false), /* @__PURE__ */ node("group", { position: [p.x, 0, 0], rotation: [0, 0, torsoRot] }, /* @__PURE__ */ node(Part, { p: bodyTex(c.who, view), z: Z.body, sy: p.tsy }), dbg && /* @__PURE__ */ node(Part, { p: debugSilhouetteTex(c.who, view), z: Z.head + 0.024, sy: p.tsy }), arm(p.aL, sg, shx[0], zArmL, side, p.stL, p.hL, false, "L"), arm(p.aR, 1, shx[1], zArmR, false, p.stR, p.hR, !!c.basket, "R"), /* @__PURE__ */ node("group", { position: [0, SK.NECK * p.tsy + p.sh * 0.6 + p.hy, Z.head], rotation: [0, 0, p.hd] }, /* @__PURE__ */ node("group", { name: "head", position: [0, SK.HC * hk, 0] }, /* @__PURE__ */ node(Part, { p: headTex(c.who, view) }), !back && /* @__PURE__ */ node("group", { position: [(side ? 0.12 : 0.16) * turn * hk, p.lookY * hk, 2e-3], scale: [hk * (1 - 0.22 * Math.min(1, Math.abs(turn))), hk, 1] }, /* @__PURE__ */ node(Part, { p: eyesTex(eyeK, p.look * 2.2), x: p.look * 0.024, y: -4e-3, z: 1e-3 }), /* @__PURE__ */ node(Part, { p: browsTex(ex.b), x: p.look * 0.014, y: 0.066 + p.brow, z: 15e-4 }), /* @__PURE__ */ node(Part, { p: mouthTex(ex.m, p.vis), x: p.look * 0.016 + (side ? 0.012 : 0), y: -0.112, z: 1e-3 }), /* @__PURE__ */ node(Part, { p: accTex(c.who), z: 2e-3 })), hat && /* @__PURE__ */ node(Part, { p: hat, y: p.hat, x: side ? 0.01 : 0, z: 6e-3 }), p.sweat > 0.5 && !back && /* @__PURE__ */ node(Part, { p: sweatTex(), x: rx * 0.92, y: ry * 0.45 - drip, z: 8e-3 })))))))
+    /* @__PURE__ */ node("group", { position: c.p, rotation: [0, yaw, 0] }, /* @__PURE__ */ node("mesh", { geometry: blobGeo, material: blobMat, rotation: [-Math.PI / 2, 0, 0], position: [0, 6e-3, seatLegZ * S], scale: [0.27 * S, 0.15 * S, 1] }), /* @__PURE__ */ node("group", { scale: [dir * S / Math.sqrt(p.sq), S * p.sq, S] }, /* @__PURE__ */ node("group", { position: [0, hipY, 0] }, /* @__PURE__ */ node("group", { position: [0, seatLegY, 0] }, leg(p.lL, sg, hipx[0], Z.lL + seatLegZ, side), leg(p.lR, 1, hipx[1], Z.lR + seatLegZ, false)), /* @__PURE__ */ node("group", { position: [p.x, seatBodyY, 0], rotation: [0, 0, torsoRot] }, /* @__PURE__ */ node(Part, { p: bodyTex(c.who, view), z: Z.body, sy: p.tsy }), dbg && /* @__PURE__ */ node(Part, { p: debugSilhouetteTex(c.who, view), z: Z.head + 0.024, sy: p.tsy }), arm(p.aL, sg, shx[0], zArmL, side, p.stL, p.hL, false, "L"), arm(p.aR, 1, shx[1], zArmR, false, p.stR, p.hR, !!c.basket, "R"), /* @__PURE__ */ node("group", { position: [0, SK.NECK * p.tsy + p.sh * 0.6 + p.hy, Z.head], rotation: [0, 0, p.hd] }, /* @__PURE__ */ node("group", { name: "head", position: [0, SK.HC * hk, 0] }, /* @__PURE__ */ node(Part, { p: headTex(c.who, view) }), !back && /* @__PURE__ */ node("group", { position: [(side ? 0.12 : 0.16) * turn * hk, p.lookY * hk, 2e-3], scale: [hk * (1 - 0.22 * Math.min(1, Math.abs(turn))), hk, 1] }, /* @__PURE__ */ node(Part, { p: eyesTex(eyeK, p.look * 2.2), x: p.look * 0.024, y: -4e-3, z: 1e-3 }), /* @__PURE__ */ node(Part, { p: browsTex(ex.b), x: p.look * 0.014, y: 0.066 + p.brow, z: 15e-4 }), /* @__PURE__ */ node(Part, { p: mouthTex(ex.m, p.vis), x: p.look * 0.016 + (side ? 0.012 : 0), y: -0.112, z: 1e-3 }), /* @__PURE__ */ node(Part, { p: accTex(c.who), z: 2e-3 })), hat && /* @__PURE__ */ node(Part, { p: hat, y: p.hat, x: side ? 0.01 : 0, z: 6e-3 }), p.sweat > 0.5 && !back && /* @__PURE__ */ node(Part, { p: sweatTex(), x: rx * 0.92, y: ry * 0.45 - drip, z: 8e-3 })))))))
   );
   setInkFlip(1);
   return el;

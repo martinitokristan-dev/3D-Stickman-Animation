@@ -219,7 +219,7 @@
           pixelMaskHandVisibility: { pass: true, worstStandingRatio: 1.0, worstSeatedRatio: 1.0, worstLook: '', failedLooks: [] },
           boneLengthError: { pass: true, maxErrorPct: 0, worstBone: '' },
           gestureTimingAndRepeat: { pass: true, repeatedGestures: 0, pointAntFrames: 0, pointStrokeFrames: 0, timingInBand: true },
-          seatedPelvisToSeat: { pass: true, maxErrorCm: 0, clippingFrames: 0, worstLook: '' },
+          seatedPelvisToSeat: { pass: true, maxErrorCm: 0, clippingFrames: 0, legBenchClipFrames: 0, floorClipFrames: 0, worstLook: '' },
           propReachOrderTiming: { pass: true, eyeStartF: -1, headStartF: -1, handStartF: -1, attachErrorCm: 0 },
           minStrokeWidth2Px: { pass: true, minProjectedStrokePx: 999, inkPassMinPx: 2.9, worstLook: '' },
           realClip1_RainShed: null,
@@ -628,23 +628,29 @@
         gt.pass = gt.repeatedGestures === 0 && gt.timingInBand;
       }
 
-      // TEST 15: Seated pelvis-to-seat error (<= 1.0 cm) & clipping frames = 0 across ALL looks
+      // TEST 15: Seated pelvis-to-seat error (<= 1.0 cm), 0 seat clipping & 0 bench-plank leg clipping across ALL looks on a real 0.495m bench
       {
         const sp = results.tests.seatedPelvisToSeat;
+        const BENCH_SEAT_Y = 0.495;
+        const BENCH_FRONT_Z = 0.25;
+        const SEAT_DEPTH = 0.27;
+        const fL = new THREE.Vector3(), fR = new THREE.Vector3();
         for (const who of ALL_LOOKS) {
-          const sc = LOOKS[who].scale ?? 1;
-          const seatPlaneY = SEAT_HIP * sc;
-          const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front', sit: true });
+          const actor = createStyxActor(scene, { who, p: [0, 0, 0], act: 'idle', expr: 'neutral', view: 'front', sit: true, seatY: BENCH_SEAT_Y, seatDepth: SEAT_DEPTH });
           for (let f = 0; f < 30; f += 5) {
             updateStyxCharacters(scene, camera, f / 30, 'day', 0);
             const info = inspectPose(actor);
-            const errCm = Math.abs(info.hipWorldY - seatPlaneY) * 100;
+            const errCm = Math.abs(info.hipWorldY - BENCH_SEAT_Y) * 100;
             if (errCm > sp.maxErrorCm) { sp.maxErrorCm = +errCm.toFixed(3); sp.worstLook = who; }
-            if (info.hipWorldY < seatPlaneY - 0.01) sp.clippingFrames++;
+            if (info.hipWorldY < BENCH_SEAT_Y - 0.01) sp.clippingFrames++;
+            actor.getAnchor('leftFoot', fL);
+            actor.getAnchor('rightFoot', fR);
+            if (fL.z <= BENCH_FRONT_Z || fR.z <= BENCH_FRONT_Z) sp.legBenchClipFrames++;
+            if (fL.y < -0.005 || fR.y < -0.005) sp.floorClipFrames++;
           }
           actor.dispose();
         }
-        sp.pass = sp.maxErrorCm <= 1.0 && sp.clippingFrames === 0;
+        sp.pass = sp.maxErrorCm <= 1.0 && sp.clippingFrames === 0 && sp.legBenchClipFrames === 0 && sp.floorClipFrames === 0;
       }
 
       // TEST 16: Prop reach-order timing (eyes -> head -> hand, 3-frame lead each) + attach error

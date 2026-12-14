@@ -76,10 +76,10 @@ const MUTATIONS = [
   },
   {
     id: 'M7_pelvis_clip',
-    desc: 'Sink seated pelvis 3 cm into seat (SEAT_HIP-0.03)',
+    desc: 'Sink seated pelvis 3 cm into seat (targetHipLocal-0.03)',
     file: 'kit',
-    find: '    p.y += SEAT_HIP - Math.max(dr(p.lL), dr(p.lR));',
-    replace: '    p.y += (SEAT_HIP - 0.03) - Math.max(dr(p.lL), dr(p.lR)); // MUTATION M7',
+    find: '    p.y += targetHipLocal - Math.max(dr(p.lL), dr(p.lR));',
+    replace: '    p.y += (targetHipLocal - 0.03) - Math.max(dr(p.lL), dr(p.lR)); // MUTATION M7',
     expectedTests: ['seatedPelvisToSeat'],
   },
   {
@@ -90,12 +90,24 @@ const MUTATIONS = [
     replace: '  p.look = lookTarget(g); // MUTATION M8: no eye ease',
     expectedTests: ['eyeLookSmooth'],
   },
+  {
+    id: 'M9_seated_bench_clip',
+    desc: 'Seated legs slice through bench plank (seatLegZ=0)',
+    file: 'kit',
+    find: '  const seatLegZ = c.sit && !side && !back ? (c.seatDepth ?? 0.27) / S : 0;',
+    replace: '  const seatLegZ = 0; // MUTATION M9: seated legs clip through bench',
+    expectedTests: ['seatedPelvisToSeat'],
+  },
 ];
+
+const onlyIdx = process.argv.indexOf('--only');
+const onlySet = onlyIdx >= 0 && process.argv[onlyIdx + 1] ? new Set(process.argv[onlyIdx + 1].split(',')) : null;
+const ACTIVE_MUTATIONS = onlySet ? MUTATIONS.filter((m) => onlySet.has(m.id)) : MUTATIONS;
 
 const results = [];
 
 try {
-  for (const m of MUTATIONS) {
+  for (const m of ACTIVE_MUTATIONS) {
     restore();
     const targetPath = m.file === 'kit' ? KIT_PATH : CHARS_PATH;
     const src = fs.readFileSync(targetPath, 'utf8');
