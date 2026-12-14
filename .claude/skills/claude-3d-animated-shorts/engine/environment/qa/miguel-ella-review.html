@@ -185,8 +185,8 @@
         grade: { warm: 0.10, teal: 0.0, sat: 1.12, con: 1.05, exp: 1.06 },
         actors: [
           { who: MIGUEL, p: [-0.66, 0.02, 0.18], act: 'wave', expr: 'happy' },
-          // Ella seated cleanly on bench (valid native 'idle' + coffee grip IK -> ZERO sitting glitch!)
-          { who: ELLA, p: [0.48, 0.22, -0.68], act: 'idle', expr: 'grin', holdProp: 'coffee' },
+          // Ella seated cleanly on waiting-shed bench (F-072 real sit + seatY + seatDepth)
+          { who: ELLA, p: [0.48, 0.0, -0.68], act: 'idle', expr: 'grin', sit: true, seatY: 0.48, seatDepth: 0.26, holdProp: 'coffee' },
           { who: EX1, p: [-4.4, 0.02, -1.0], act: 'walk', expr: 'neutral', walkVel: [0.90, 0, 0] },
           { who: EX2, p: [3.2, 0.02, -1.0], act: 'idle', expr: 'neutral' },
           { who: EX3, p: [-4.0, 0.02, -10.8], act: 'idle', expr: 'neutral' },
@@ -197,18 +197,18 @@
         set: 'filipino_bistro', mode: 'evening', cam: [0.0, 1.65, 4.35], look: [0.0, 1.08, -0.15],
         grade: { warm: 0.14, teal: 0.0, sat: 1.10, con: 1.06, exp: 1.08 },
         actors: [
-          { who: MIGUEL, p: [-0.88, 0.20, 0.02], act: 'idle', expr: 'happy', tableReach: [-0.12, 0.86, 0.02] },
-          { who: ELLA, p: [0.88, 0.20, 0.02], act: 'idle', expr: 'grin', tableReach: [0.12, 0.86, 0.02] },
-          { who: EX1, p: [-2.45, 0.20, -1.65], act: 'idle', expr: 'neutral' },
-          { who: EX2, p: [-1.55, 0.20, -1.65], act: 'talk', expr: 'happy' },
+          { who: MIGUEL, p: [-0.88, 0.0, 0.02], act: 'idle', expr: 'happy', sit: true, seatY: 0.46, seatDepth: 0.24, tableReach: [-0.12, 0.86, 0.02] },
+          { who: ELLA, p: [0.88, 0.0, 0.02], act: 'idle', expr: 'grin', sit: true, seatY: 0.46, seatDepth: 0.24, tableReach: [0.12, 0.86, 0.02] },
+          { who: EX1, p: [-2.45, 0.0, -1.65], act: 'idle', expr: 'neutral', sit: true, seatY: 0.46, seatDepth: 0.24 },
+          { who: EX2, p: [-1.55, 0.0, -1.65], act: 'talk', expr: 'happy', sit: true, seatY: 0.46, seatDepth: 0.24 },
         ],
       },
       b04_sala_tampuhan: {
         set: 'living_room', mode: 'evening', cam: [0.0, 1.55, 3.85], look: [0.0, 1.05, -0.8],
         grade: { warm: 0.10, teal: 0.0, sat: 1.06, con: 1.05, exp: 1.08 },
         actors: [
-          { who: MIGUEL, p: [-0.45, 0.22, -1.38], act: 'idle', expr: 'worried' },
-          { who: ELLA, p: [0.48, 0.22, -1.38], act: 'cross', expr: 'sad' },
+          { who: MIGUEL, p: [-0.45, 0.0, -1.38], act: 'idle', expr: 'worried', sit: true, seatY: 0.45, seatDepth: 0.30 },
+          { who: ELLA, p: [0.48, 0.0, -1.38], act: 'cross', expr: 'sad', sit: true, seatY: 0.45, seatDepth: 0.30 },
           { who: EX1, p: [-3.8, 0.0, -2.5], act: 'walk', expr: 'neutral', walkVel: [0.80, 0, 0] },
         ],
       },
@@ -236,9 +236,9 @@
         grade: { warm: 0.08, teal: 0.0, sat: 1.12, con: 1.06, exp: 1.02 },
         addParkBench: true,
         actors: [
-          // Miguel & fading Ella seated stably on bench (native 'idle' -> ZERO front-cam sitting glitch!)
-          { who: MIGUEL, p: [-0.45, 0.22, 0.05], act: 'idle', expr: 'surprised' },
-          { who: ELLA, p: [0.22, 0.22, 0.05], act: 'idle', expr: 'sad', opacity: 0.34 },
+          // Miguel & fading Ella seated properly on park bench (F-072: sit:true, pelvis flush on 0.495m seat, shins in front of bench edge!)
+          { who: MIGUEL, p: [-0.45, 0.0, 0.02], act: 'idle', expr: 'surprised', sit: true, seatY: 0.495, seatDepth: 0.28 },
+          { who: ELLA, p: [0.22, 0.0, 0.02], act: 'idle', expr: 'sad', sit: true, seatY: 0.495, seatDepth: 0.28, opacity: 0.34 },
           { who: BATA, p: [0.85, 0.0, 0.55], act: 'point', expr: 'surprised' },
           // Nanay actually walking in toward Miguel (real 3D translation!)
           { who: NANAY, p: [-2.2, 0.0, -0.55], act: 'walk', expr: 'worried', walkVel: [0.42, 0, 0.05] },
@@ -253,8 +253,8 @@
         set: 'consultation_room', mode: 'clinical', cam: [0.0, 1.55, 3.6], look: [0.0, 1.08, -0.5],
         grade: { warm: 0.0, teal: 0.16, sat: 1.04, con: 1.06, exp: 1.06 },
         actors: [
-          { who: MIGUEL, p: [-0.55, 0.20, 0.25], act: 'idle', expr: 'sad' },
-          { who: DOKTOR, p: [0.62, 0.20, -0.25], act: 'talk', expr: 'neutral' },
+          { who: MIGUEL, p: [-0.55, 0.0, 0.25], act: 'idle', expr: 'sad' },
+          { who: DOKTOR, p: [0.62, 0.0, -0.25], act: 'talk', expr: 'neutral' },
           { who: NANAY, p: [-1.20, 0.0, 0.35], act: 'idle', expr: 'worried' },
         ],
       },
@@ -262,8 +262,8 @@
         set: 'living_room', mode: 'night', cam: [0.0, 1.52, 3.7], look: [0.0, 1.02, -0.8],
         grade: { warm: 0.06, teal: 0.10, sat: 1.02, con: 1.06, exp: 1.02 },
         actors: [
-          { who: MIGUEL, p: [-0.32, 0.22, -1.38], act: 'think', expr: 'sad' },
-          { who: ELLA, p: [0.52, 0.22, -1.38], act: 'wave', expr: 'happy', opacity: 0.24 },
+          { who: MIGUEL, p: [-0.32, 0.0, -1.38], act: 'think', expr: 'sad', sit: true, seatY: 0.45, seatDepth: 0.30 },
+          { who: ELLA, p: [0.52, 0.0, -1.38], act: 'wave', expr: 'happy', sit: true, seatY: 0.45, seatDepth: 0.30, opacity: 0.24 },
         ],
       },
       b10_golden_healing: {
@@ -393,7 +393,7 @@
 
       if (withActors) {
         for (const aSpec of spec.actors) {
-          const a = createStyxActor(scene, { who: aSpec.who, p: [...aSpec.p], act: aSpec.act, expr: aSpec.expr, walkVel: aSpec.walkVel || null });
+          const a = createStyxActor(scene, { who: aSpec.who, p: [...aSpec.p], act: aSpec.act, expr: aSpec.expr, sit: !!aSpec.sit, seatY: aSpec.seatY, seatDepth: aSpec.seatDepth, walkVel: aSpec.walkVel || null });
           a._customOpacity = aSpec.opacity ?? 1.0;
           a._holdProp = aSpec.holdProp || null;
           a._tableReach = aSpec.tableReach || null;
