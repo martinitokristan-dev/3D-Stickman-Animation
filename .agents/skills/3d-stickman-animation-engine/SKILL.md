@@ -5,13 +5,14 @@ description: Create, revise, preview, and render local 3D animated shorts with t
 
 # 3D Stickman Animation Engine
 
-Work from the repository root. For EVERY new or revised story, ALWAYS load these 4 mandatory docs first (or invoke `/story` via `.claude/commands/story.md` / `.agents/workflows/story.md`):
+Work from the repository root. For EVERY new or revised story, ALWAYS load these 5 mandatory docs first (or invoke `/story` / `/story careful` via `.claude/commands/` or `.agents/workflows/`):
 1. [FAILURES_AND_LESSONS.md](../../../docs/FAILURES_AND_LESSONS.md)
 2. [CHARACTER_ANIMATION_SKILLS.md](../../../docs/CHARACTER_ANIMATION_SKILLS.md)
 3. [NEEDS_INFERENCE.md](../../../.claude/skills/claude-3d-animated-shorts/engine/environment/story/NEEDS_INFERENCE.md)
 4. [STORY_TO_SCENE_PROMPT.md](../../../docs/STORY_TO_SCENE_PROMPT.md)
+5. [3D_REALISM_PLAYBOOK.md](../../../docs/3D_REALISM_PLAYBOOK.md) (with [COVERAGE.md](../../../docs/COVERAGE.md) & [SET_REGISTRY.md](../../../docs/SET_REGISTRY.md))
 
-Then read the [Office Click production skill](../../../.claude/skills/claude-3d-animated-shorts/SKILL.md) and follow its timeline, preview, and export workflow. The [production guide](../../../.claude/skills/claude-3d-animated-shorts/references/production-workflow.md) gives exact render commands. Run `node tools/motion-lint.mjs` before any merge or story report.
+Each story MUST also produce a **Story Map** and register its new setting in `docs/SET_REGISTRY.md` (no two stories reuse a whole setting; reuse modules only). Run `node tools/motion-lint.mjs` (`21/21 PASS`) and keep `golden_refs/` `>= 35 dB` PSNR before any merge or story report.
 
 - For installation and the first render in Antigravity, follow the [Windows setup guide](../../../ANTIGRAVITY.md).
 - For an existing episode, locate its scene entry page, production plan, and narration or mix before editing. Preserve the user's source recording and prior exports.

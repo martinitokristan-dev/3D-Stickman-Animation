@@ -8,16 +8,17 @@ description: Careful story-to-scene mode — auto-loads all 4 docs, runs motion-
 
 ---
 
-Read and follow these 4 mandatory files FIRST before replying:
+Read and follow these 5 mandatory files (+ registries) FIRST before replying:
 1. `docs/FAILURES_AND_LESSONS.md`
 2. `docs/CHARACTER_ANIMATION_SKILLS.md`
 3. `.claude/skills/claude-3d-animated-shorts/engine/environment/story/NEEDS_INFERENCE.md`
 4. `docs/STORY_TO_SCENE_PROMPT.md`
+5. `docs/3D_REALISM_PLAYBOOK.md` (with `docs/COVERAGE.md`, `docs/SET_REGISTRY.md`, and `environment/cast/REGISTRY.md`)
 
 Then execute `docs/STORY_TO_SCENE_PROMPT.md` in **`/story careful`** mode on the user's pasted story:
 1. Run `node tools/motion-lint.mjs --tag story_preflight` (`21/21 PASS`, including `kitVersionMarker`). **Stop immediately if FAIL.**
-2. Produce the **4-Layer Needs Manifest** (Locations, Weather/Time, Unique Cast vs `environment/cast/REGISTRY.md`, Props/Actions), **Contradiction Check**, and **World Plan + Beat List**.
-3. **STOP after the Manifest and Cast** (do NOT build scenes or render yet) and wait for user approval.
+2. Produce the **4-Layer Needs Manifest**, **Story Map**, **`docs/SET_REGISTRY.md` uniqueness check & entry**, **Unique Cast** (`environment/cast/REGISTRY.md`), **Contradiction Check**, and **Beat List**.
+3. **STOP after the Manifest, Story Map, Set Registry & Cast** (do NOT build scenes or render yet) and wait for user approval.
 4. After approval, continue through stills, preview, and final render, stopping only for a **NEW CATEGORY** test still, a **story contradiction**, or a **failed gate**.
 
 Story input:

@@ -7,13 +7,16 @@ description: Make vertical (9:16) animated story Shorts with Styx camera-facing 
 
 ## Mandatory Pre-Flight & Self-Loading Workflow (Read First)
 
-Before planning, editing, or rendering ANY story or character, ALWAYS load and apply these four repo documents:
+Before planning, editing, or rendering ANY story or character, ALWAYS load and apply these five repo documents:
 1. [FAILURES_AND_LESSONS.md](../../../docs/FAILURES_AND_LESSONS.md) — known failure log (`F-001`–`F-071+`) and Section 2 Pre-Flight Checklist.
 2. [CHARACTER_ANIMATION_SKILLS.md](../../../docs/CHARACTER_ANIMATION_SKILLS.md) — quantitative animation rules, foot-lock, visibility, gesture bands, and Section 10 Motion Lint.
 3. [NEEDS_INFERENCE.md](engine/environment/story/NEEDS_INFERENCE.md) — 4-layer story-to-scene needs inference (Locations, Weather/Time, Cast, Props/Actions).
-4. [STORY_TO_SCENE_PROMPT.md](../../../docs/STORY_TO_SCENE_PROMPT.md) — the STORY → SCENE master prompt & 4-Gate workflow (also invoked directly via `/story` in `.claude/commands/story.md` and `.agents/workflows/story.md`).
+4. [STORY_TO_SCENE_PROMPT.md](../../../docs/STORY_TO_SCENE_PROMPT.md) — the STORY → SCENE master prompt (`/story` end-to-end and `/story careful` review-first).
+5. [3D_REALISM_PLAYBOOK.md](../../../docs/3D_REALISM_PLAYBOOK.md) — pure Three.js look, lighting, PBR materials, water, crowds, stability, and Category Status (§9 synced with [COVERAGE.md](../../../docs/COVERAGE.md)).
 
-Before any merge or story handoff, run `node tools/motion-lint.mjs` from the repo root and require `20/20 PASS` (`exit 0`).
+For every story, also write a **Story Map** (locations, character zone, walk paths, camera positions) and check/register the setting in [SET_REGISTRY.md](../../../docs/SET_REGISTRY.md) (like `environment/cast/REGISTRY.md`) so no two stories reuse a whole setting.
+
+Before any merge or story handoff, run `node tools/motion-lint.mjs` from the repo root and require `21/21 PASS` (`exit 0`), and keep approved sets in `golden_refs/` at `>= 35 dB` PSNR.
 
 The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`). Use the local Three.js renderer and the Styx scene created by `engine/production/new-episode.cjs`. Use original stories, staging and performances suited to the brief.
 
