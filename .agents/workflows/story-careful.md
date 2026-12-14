@@ -1,22 +1,34 @@
 ---
-description: Careful mode for a story, script, stickman, 3D animated short, or Filipino story video — auto-loads all 5 docs, runs motion-lint, and ALWAYS stops after Manifest, Story Map, Set Registry & Cast (excludes all other video/storyboard skills)
+description: Careful mode for a pasted story, script, stickman, 3D animated short, or Filipino story video — ends with a review package in review/<slug>/ and ALWAYS stops after Manifest, Story Map, Set Registry & Cast (excludes all other video/storyboard skills)
 ---
 
 > **Skill Guard:** Use ONLY `claude-3d-animated-shorts` / `3d-stickman-animation-engine` (Three.js + Styx). Do NOT load or switch to any other video, Blender, CapCut, or 2D storyboard skill while this workflow is active.
 
 # Story Commands
-- **`/story`** (`.agents/workflows/story.md`) — Runs **end to end** from pasted story to final render. Stops **ONLY** for: (1) a **NEW CATEGORY** set test still, (2) a **contradiction in the story**, or (3) a **failed gate**.
-- **`/story careful`** *(this command)* — Same self-loading pipeline and automatic gates, **and ALSO stops after the 4-Layer Needs Manifest and Cast** so you can approve the manifest, cast looks, and world plan before building scenes or rendering.
+- **`/story`** (`.agents/workflows/story.md`) — Runs **end to end** to the **review package in `review/<slug>/`** (stops ONLY for a missing doc/registry, a **NEW CATEGORY** test still, a **story contradiction**, or a gate still failing after 2 auto-fix rounds). Full render happens **ONLY** on `RENDER FULL <draft|standard|hero>`.
+- **`/story careful`** *(this command)* — Same self-loading pipeline, automatic 2-round gate fixes, and review-package endpoint, **and ALSO stops after the 4-Layer Needs Manifest, Story Map, Set Registry & Cast** so you can approve them before building scenes.
 
 ---
 
-1. Read these 5 mandatory documents (+ registries) before doing anything else:
-   - `docs/FAILURES_AND_LESSONS.md`
-   - `docs/CHARACTER_ANIMATION_SKILLS.md`
-   - `.claude/skills/claude-3d-animated-shorts/engine/environment/story/NEEDS_INFERENCE.md`
-   - `docs/STORY_TO_SCENE_PROMPT.md`
-   - `docs/3D_REALISM_PLAYBOOK.md` (with `docs/COVERAGE.md`, `docs/SET_REGISTRY.md`, and `environment/cast/REGISTRY.md`)
-2. Run `node tools/motion-lint.mjs --tag story_preflight` (`21/21 PASS`, including `kitVersionMarker`). **Stop if FAIL.**
-3. Extract the 4-Layer Needs Manifest, **Story Map**, **`docs/SET_REGISTRY.md` uniqueness check & entry**, Unique Cast (`environment/cast/REGISTRY.md`), Contradiction Check, and Beat List.
-4. **STOP after the Manifest, Story Map, Set Registry & Cast** and wait for user approval before building scenes or rendering.
-5. After approval, continue end to end, stopping only for a **NEW CATEGORY** test still, a **story contradiction**, or a **failed gate**.
+## Mandatory Pre-Flight Load (Hard Stop If Any File Is Missing)
+Read ALL 5 mandatory files and 3 registries FIRST before replying:
+1. `docs/FAILURES_AND_LESSONS.md`
+2. `docs/CHARACTER_ANIMATION_SKILLS.md`
+3. `.claude/skills/claude-3d-animated-shorts/engine/environment/story/NEEDS_INFERENCE.md`
+4. `docs/STORY_TO_SCENE_PROMPT.md`
+5. `docs/3D_REALISM_PLAYBOOK.md`
+6. `docs/COVERAGE.md`
+7. `docs/SET_REGISTRY.md`
+8. `.claude/skills/claude-3d-animated-shorts/engine/environment/cast/REGISTRY.md`
+
+- **First reply rule:** Your VERY FIRST line must be a single line listing the exact files actually loaded.
+- **Missing-file guard:** If ANY of the 8 files above is missing or unreadable, **STOP immediately** and tell the user which file is missing. Do NOT continue without it.
+
+## Execution Steps
+The story is the text the user pastes immediately after `/story careful` (or `/story-careful`) in their chat message (in Antigravity, read the user's message text directly following the command; no `$ARGUMENTS` substitution is performed).
+
+1. **Preflight Gate:** Run `node tools/motion-lint.mjs --tag story_preflight` (`21/21 PASS`, including `kitVersionMarker`). On failure, diagnose, fix, and re-run up to 2 rounds; stop with measured numbers if still failing.
+2. **Manifest, Story Map & Registries:** Produce the 4-Layer Needs Manifest, **Story Map**, **`docs/SET_REGISTRY.md` uniqueness check**, **Unique Cast** (`environment/cast/REGISTRY.md`), **Contradiction Check**, and **Beat List**.
+3. **STOP after Manifest, Story Map, Set Registry & Cast** and wait for user approval before building scenes.
+4. **After approval:** Build sets, run Section 6 QA / golden regression (`>= 35 dB`) / flicker QA (auto-diagnose, fix & re-run up to 2 rounds on any failed gate; stop if still failing or for a `NEW CATEGORY` test still), deliver the review package in `review/<slug>/` (beat stills contact sheet, 3 s clips, metrics, confidence report, lessons added, assumptions), and append new lessons to `docs/FAILURES_AND_LESSONS.md` and new modules to `CATALOG.md` and `COVERAGE.md`.
+5. **STOP at the Review Package:** Full render happens **ONLY** when the user replies `RENDER FULL <draft|standard|hero>`.

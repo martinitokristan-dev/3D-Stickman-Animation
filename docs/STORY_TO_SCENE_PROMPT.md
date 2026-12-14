@@ -1,11 +1,13 @@
 # STORY → SCENE Master Prompt (`3d-stickman-animation-engine`)
 
 ## Commands & Stop Policy
-- **`/story` (Default — End-to-End):** Auto-loads the 4 mandatory docs below, runs `motion-lint.mjs` (`21/21 PASS`), and executes the full pipeline **end to end** (Needs Manifest → Cast → Set/Still QA → Preview & Lip-Sync QA → Full Render). It stops **ONLY** for:
-  1. A **NEW CATEGORY** set test still (any location not already in the approved set library),
-  2. A **contradiction in the story** (conflicting plot/timeline/location/cast details that require user clarification), or
-  3. A **failed gate** (`motion-lint.mjs` non-zero, Section 6 Environment QA failure, golden regression `< 35 dB` PSNR, or flicker/visual QA failure).
-- **`/story careful` (Careful / Review-First):** Same self-loading pipeline and automatic QA gates, **and ALSO stops after the 4-Layer Needs Manifest and Cast** so you can review and approve the manifest, cast looks, and world plan before scene build and rendering begin.
+- **`/story` (Default — End-to-End to Review Package):** Auto-loads the 5 mandatory docs + 3 registries below, prints a one-line list of loaded files (stopping immediately if any file is missing), runs `motion-lint.mjs` (`21/21 PASS`), and executes the pipeline **end to end to the review package in `review/<slug>/`** (beat stills contact sheet, 3 s clips, metrics, confidence report, lessons added, assumptions). It stops **ONLY** for:
+  1. A missing mandatory doc or registry,
+  2. A **NEW CATEGORY** set test still (any location/category marked `Missing` or `Approximate` in `docs/COVERAGE.md`),
+  3. A **contradiction in the story** (conflicting plot/timeline/location/cast details that require user clarification), or
+  4. A **failed gate** (`motion-lint.mjs`, Section 6 Environment QA, golden regression `< 35 dB` PSNR, or flicker QA) **that still fails after 2 automatic diagnose-fix-rerun rounds**.
+  - **Full render happens ONLY when the user explicitly replies `RENDER FULL <draft|standard|hero>`.**
+- **`/story careful` (Careful / Review-First):** Same self-loading pipeline, 2-round automatic gate fixes, and review-package endpoint, **and ALSO stops after the 4-Layer Needs Manifest, Story Map, Set Registry & Cast** so you can review and approve them before scene build begins.
 
 ---
 
@@ -37,8 +39,9 @@ From the pasted story, output:
    - If any location is a **NEW CATEGORY** set: **STOP** and show the test still for approval.
    - If any QA gate fails: **STOP** and report the measured failure.
    - Otherwise in `/story`: Proceed automatically.
-4. **Motion, Lip-Sync & Flicker QA Stage:** Render low-res preview sample with real audio/lip-sync and run `motion-lint` + flicker/camera stability scan. **Stop if any gate fails.**
-5. **Full Render Stage:** Render final `1080×1920 @ 30 fps` MP4, run final visual/flicker QA strip, and deliver.
+4. **Motion, Lip-Sync, Flicker QA & Auto-Fix Loop:** Build 3 s preview clips + run `motion-lint`, Environment QA, golden regression (`>= 35 dB` PSNR), and flicker scan. On any failed gate, **diagnose, fix, and re-run automatically up to 2 rounds**; stop only if still failing after 2 rounds, with measured numbers.
+5. **Review Package & Post-Story Sync (Endpoint):** Output the complete review package in `review/<slug>/` (beat stills contact sheet, 3 s clips, metrics, confidence report, lessons added, assumptions). Append new lessons to `docs/FAILURES_AND_LESSONS.md`, new reusable modules to `.claude/skills/claude-3d-animated-shorts/engine/environment/story/CATALOG.md`, category updates to `docs/COVERAGE.md`, and register the setting/cast in `docs/SET_REGISTRY.md` & `environment/cast/REGISTRY.md`.
+6. **Full Render (User-Triggered Only):** Execute full `1080×1920 @ 30 fps` render **ONLY** when the user replies `RENDER FULL <draft|standard|hero>`.
 
 ## 4. Hard Guardrails
 - Do NOT touch camera cuts, export pipeline (`engine/production/*`), `addStyxLighting`, or `post.js` structure unless explicitly requested.
