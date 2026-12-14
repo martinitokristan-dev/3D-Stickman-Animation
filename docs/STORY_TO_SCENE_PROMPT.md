@@ -9,6 +9,7 @@
   - **Full render happens ONLY when the user explicitly replies `RENDER FULL <draft|standard|hero>`.**
 - **`/story careful` (Careful / Review-First):** Same self-loading pipeline, 2-round automatic gate fixes, and review-package endpoint, **and ALSO stops after the 4-Layer Needs Manifest, Story Map, Set Registry & Cast** so you can review and approve them before scene build begins.
 - **`/storybug` (Free-Text Bug Triage & Root-Cause Fix):** Accepts free-text English/Taglish (with optional timestamp or screenshot), reproduces the bug before fixing, logs the next `F-NNN` entry in `docs/FAILURES_AND_LESSONS.md` first, class-tests all looks, mutation-tests the new check, fixes & verifies (`motion-lint` + `>= 35 dB` golden regression), and re-renders ONLY the affected clip.
+- **`/storyapprove <slug>` (Post-Review Approval & Freeze):** Freezes compressed beat stills (`540×960` or `1080×1920` JPEG/PNG, no video) into `golden_refs/<slug>/` with commit hash & date, updates `SET_REGISTRY.md`, `cast/REGISTRY.md`, `CATALOG.md`, and `COVERAGE.md` (promoting a `NEW CATEGORY` only if explicitly instructed), extends `regression-check.cjs` (`>= 35 dB`), commits, tags `story-<slug>-approved`, and pushes.
 
 ---
 
