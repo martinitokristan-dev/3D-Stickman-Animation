@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "approvedBy": "user",
+  "approvedDate": "2026-12-14",
+  "baselineCommit": "ba8ccc8",
+  "engineTag": "v1-look",
+  "workflowTag": "v1.1-workflow",
+  "minPsnrDb": 35.0,
+  "rule": "An approved set must stay above 35.0 dB PSNR unless the user explicitly approves a change.",
+  "sets": {
+    "bedroom": {
+      "file": "bedroom_golden.png",
+      "resolution": "1080x1920",
+      "url": "/environment/preview.html?capture=1&w=1080&h=1920&set=bedroom&mode=enhanced&quality=export",
+      "t": 0.5,
+      "notes": "Approved golden interior (static post.js grain 0.018, F-061)",
+      "sha256": "0da6d3fe3e825f810eb6adfe223846bc57473f196c401a621301887c4c1e3a73"
+    },
+    "plaza_fountain": {
+      "file": "plaza_fountain_golden.png",
+      "resolution": "1080x1920",
+      "url": "/environment/preview.html?capture=1&w=1080&h=1920&set=plaza_fountain&mode=enhanced&quality=export",
+      "t": 0.5,
+      "notes": "Approved golden exterior with F-063 cobblestone stone paving",
+      "sha256": "d4a1e80c656a248011dbeac6cc5c14d9e3eb3e514b3893eb964584193e896642"
+    },
+    "lawa_ng_mainit_calm": {
+      "file": "lawa_ng_mainit_calm_golden.png",
+      "resolution": "1080x1920",
+      "url": "/environment/qa/lawa-qa.html?w=1080&h=1920",
+      "t": 2.0,
+      "notes": "Approved golden lake & boat set (Round 6.2 — coastal teal/ochre bangka, purple sunset hills, curved palm fronds, seagull, Bebot sando)",
+      "sha256": "70e18fa6d530986fe9178e3bc73804637e2da2b81e59a5272709c6a7e5b6fcb0"
+    }
+  }
+}

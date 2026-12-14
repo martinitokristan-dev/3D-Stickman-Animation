@@ -5,6 +5,7 @@
 !/.github/
 !/docs/
 !/tools/
+!/golden_refs/
 
 # Keep heavy review/render outputs out of main (only code, docs, small golden reference stills)
 /review/
