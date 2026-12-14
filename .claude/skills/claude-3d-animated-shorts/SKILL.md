@@ -1,6 +1,6 @@
 ---
 name: claude-3d-animated-shorts
-description: Make vertical (9:16) animated story Shorts with Styx camera-facing characters, lit Three.js sets, frame-addressed effects, captions and narration. Use when asked for a 3D animated short, a RicksClips-style video, or to extend this engine.
+description: Make vertical (9:16) animated story Shorts with Styx camera-facing characters, lit Three.js sets, frame-addressed effects, captions and narration. Trigger keywords: story, script, stickman, 3D animated short, Filipino story video, /story, RicksClips-style video. EXCLUSIVE GUARD: while this workflow is active, do NOT pick or mix any other video, Blender, CapCut, or 2D storyboard skill (no ai-antigravity-video-skill, ricks-clips-animation, capcut-2d-storyboard-studio, cinematic-2d-storytelling-animator, toon2d-explainer-shorts, or humble-duck-cartoon-shorts).
 ---
 
 # Claude 3D Animated Shorts

@@ -1,6 +1,8 @@
 ---
-description: Careful story-to-scene mode — auto-loads all 4 docs, runs motion-lint, and ALWAYS stops after the Needs Manifest and Cast (plus any NEW CATEGORY still, contradiction, or failed gate)
+description: Careful mode for a story, script, stickman, 3D animated short, or Filipino story video — auto-loads all 5 docs, runs motion-lint, and ALWAYS stops after Manifest, Story Map, Set Registry & Cast (excludes all other video/storyboard skills)
 ---
+
+> **Skill Guard:** Use ONLY `claude-3d-animated-shorts` / `3d-stickman-animation-engine` (Three.js + Styx). Do NOT load or switch to any other video, Blender, CapCut, or 2D storyboard skill while this workflow is active.
 
 # Story Commands
 - **`/story`** (`.claude/commands/story.md`) — Runs **end to end** from pasted story to final render. Stops **ONLY** for: (1) a **NEW CATEGORY** set test still, (2) a **contradiction in the story**, or (3) a **failed gate**.

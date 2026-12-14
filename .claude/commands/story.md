@@ -1,6 +1,8 @@
 ---
-description: Run a pasted story end to end through the self-loading 3D Stickman pipeline (stops ONLY for a NEW CATEGORY test still, a story contradiction, or a failed gate)
+description: Run a pasted story, script, stickman, 3D animated short, or Filipino story video end to end in the 3D Stickman Styx engine (stops ONLY for a NEW CATEGORY test still, story contradiction, or failed gate; excludes all other video/storyboard skills)
 ---
+
+> **Skill Guard:** Use ONLY `claude-3d-animated-shorts` / `3d-stickman-animation-engine` (Three.js + Styx). Do NOT load or switch to any other video, Blender, CapCut, or 2D storyboard skill while this workflow is active.
 
 # Story Commands
 - **`/story`** *(this command)* — Runs **end to end** from pasted story to final render. Stops **ONLY** for: (1) a **NEW CATEGORY** set test still, (2) a **contradiction in the story**, or (3) a **failed gate** (`motion-lint`, Environment QA, golden regression `< 35 dB`, or flicker QA).

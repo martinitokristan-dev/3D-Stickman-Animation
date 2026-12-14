@@ -1,6 +1,6 @@
 ---
 name: 3d-stickman-animation-engine
-description: Create, revise, preview, and render local 3D animated shorts with the Styx character and effects pipeline, including narration, captions, character animation, camera, and sound.
+description: Create, revise, preview, and render local 3D animated shorts with the Styx character and effects pipeline, including narration, captions, character animation, camera, and sound. Trigger keywords: story, script, stickman, 3D animated short, Filipino story video, /story. EXCLUSIVE GUARD: while this workflow is active, do NOT pick or mix any other video, Blender, CapCut, or 2D storyboard skill (no ai-antigravity-video-skill, ricks-clips-animation, capcut-2d-storyboard-studio, cinematic-2d-storytelling-animator, toon2d-explainer-shorts, or humble-duck-cartoon-shorts).
 ---
 
 # 3D Stickman Animation Engine
