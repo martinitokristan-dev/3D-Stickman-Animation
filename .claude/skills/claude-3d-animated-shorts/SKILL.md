@@ -18,6 +18,8 @@ For every story, also write a **Story Map** (locations, character zone, walk pat
 
 Before any merge or story handoff, run `node tools/motion-lint.mjs` from the repo root and require `21/21 PASS` (`exit 0`), and keep approved sets in `golden_refs/` at `>= 35 dB` PSNR.
 
+**Episode Scene Guardrails (`F-072`–`F-075`):** Always put all 3D set/prop meshes on `NOINK_LAYER = 3` (`camera.layers.enable(3)`), use `SRGBColorSpace` + `NoToneMapping`, run `updateStyxCharacters` **once** per frame before prop anchoring, pass exact `sit: true, seatY, seatDepth` at exact seat centers (use `rotation.x` for sideways lean on `+X`-facing seats), add seeded non-cloned background extras, and inspect an 8-beat contact sheet for zero foreground occlusion (no TV backs, vehicles, or tall bowls blocking characters) and 1:1 story-to-visual POV coverage before any full render.
+
 The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`). Use the local Three.js renderer and the Styx scene created by `engine/production/new-episode.cjs`. Use original stories, staging and performances suited to the brief.
 
 ## Choose a workflow
