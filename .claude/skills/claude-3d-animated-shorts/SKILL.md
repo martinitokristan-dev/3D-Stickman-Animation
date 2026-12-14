@@ -5,6 +5,16 @@ description: Make vertical (9:16) animated story Shorts with Styx camera-facing 
 
 # Claude 3D Animated Shorts
 
+## Mandatory Pre-Flight & Self-Loading Workflow (Read First)
+
+Before planning, editing, or rendering ANY story or character, ALWAYS load and apply these four repo documents:
+1. [FAILURES_AND_LESSONS.md](../../../docs/FAILURES_AND_LESSONS.md) — known failure log (`F-001`–`F-071+`) and Section 2 Pre-Flight Checklist.
+2. [CHARACTER_ANIMATION_SKILLS.md](../../../docs/CHARACTER_ANIMATION_SKILLS.md) — quantitative animation rules, foot-lock, visibility, gesture bands, and Section 10 Motion Lint.
+3. [NEEDS_INFERENCE.md](engine/environment/story/NEEDS_INFERENCE.md) — 4-layer story-to-scene needs inference (Locations, Weather/Time, Cast, Props/Actions).
+4. [STORY_TO_SCENE_PROMPT.md](../../../docs/STORY_TO_SCENE_PROMPT.md) — the STORY → SCENE master prompt & 4-Gate workflow (also invoked directly via `/story` in `.claude/commands/story.md` and `.agents/workflows/story.md`).
+
+Before any merge or story handoff, run `node tools/motion-lint.mjs` from the repo root and require `20/20 PASS` (`exit 0`).
+
 The workflow comes from mromidev/claude-animated-shorts (see `upstream-2d/SKILL-2d.md`). Use the local Three.js renderer and the Styx scene created by `engine/production/new-episode.cjs`. Use original stories, staging and performances suited to the brief.
 
 ## Choose a workflow
