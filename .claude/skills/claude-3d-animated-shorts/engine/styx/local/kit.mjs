@@ -1,5 +1,6 @@
 // D:/PROJECTS/Tiktok_PHv2/3d-stickman-animation-engine/.claude/skills/claude-3d-animated-shorts/engine/styx/native-jsx.mjs
 import * as THREE from "three";
+export const STYX_KIT_PATCH_VERSION = "v1-look-patched-2026-12-14";
 var fragment = /* @__PURE__ */ Symbol("Styx fragment");
 var active;
 function withCardTree(cache2, build) {

@@ -51,6 +51,12 @@ function findChrome() {
 const seedHits = runStaticSeedScan();
 const badSeedHits = seedHits.filter((h) => h.badSeed);
 
+const EXPECTED_KIT_VERSION = 'v1-look-patched-2026-12-14';
+const kitFilePath = path.join(ENGINE_ROOT, 'styx', 'local', 'kit.mjs');
+const kitSourceText = fs.existsSync(kitFilePath) ? fs.readFileSync(kitFilePath, 'utf8') : '';
+const kitVersionMatch = kitSourceText.match(/STYX_KIT_PATCH_VERSION\s*=\s*["']([^"']+)["']/);
+const kitVersionFound = kitVersionMatch ? kitVersionMatch[1] : null;
+
 const server = await startServer();
 const port = server.address().port;
 const browser = await puppeteer.launch({
@@ -74,6 +80,11 @@ try {
     totalHits: seedHits.length,
     badSeedHits: badSeedHits.length,
     justifiedInfoHits: seedHits.length - badSeedHits.length,
+  };
+  res.tests.kitVersionMarker = {
+    pass: kitVersionFound === EXPECTED_KIT_VERSION,
+    expected: EXPECTED_KIT_VERSION,
+    found: kitVersionFound || 'MISSING',
   };
   const T = res.tests;
   const allPass = Object.values(T).every((t) => t && t.pass);
@@ -101,6 +112,7 @@ try {
   console.log(`| 18. minStrokeWidth2Px (>= 2.0 px @ 1080x1920) | ${T.minStrokeWidth2Px.pass ? 'PASS' : 'FAIL'} | minCardStroke=${T.minStrokeWidth2Px.minProjectedStrokePx} px (${T.minStrokeWidth2Px.worstLook}), inkPassMin=${T.minStrokeWidth2Px.inkPassMinPx} px |`);
   console.log(`| 19. REAL clip1_rain_umbrella_3s (90f, 6 actors) | ${T.realClip1_RainShed.pass ? 'PASS' : 'FAIL'} | flips/2s=${T.realClip1_RainShed.maxFlipsPer2s}, viewTogs/2s=${T.realClip1_RainShed.maxViewTogglesPer2s}, jitter=${T.realClip1_RainShed.maxFeatureJitterPx}px |`);
   console.log(`| 20. REAL clip2_park_ella_fade_3s (90f, 8 actors) | ${T.realClip2_ParkReveal.pass ? 'PASS' : 'FAIL'} | flips/2s=${T.realClip2_ParkReveal.maxFlipsPer2s}, viewTogs/2s=${T.realClip2_ParkReveal.maxViewTogglesPer2s}, jitter=${T.realClip2_ParkReveal.maxFeatureJitterPx}px |`);
+  console.log(`| 21. kitVersionMarker (${T.kitVersionMarker.expected}) | ${T.kitVersionMarker.pass ? 'PASS' : 'FAIL'} | found=${T.kitVersionMarker.found} |`);
 
   fs.writeFileSync(path.join(OUT_DIR, `motion_lint_${TAG}.json`), JSON.stringify({ ...res, allPass }, null, 2));
   process.exitCode = allPass ? 0 : 1;

@@ -74,8 +74,23 @@ async function buildRuntime(code, source) {
   console.log('Built the Styx runtime from '+source);
 }
 async function main() {
+  const forceOverwrite = process.argv.includes('--force-overwrite-kit');
+  const kitOutPath = path.join(output, 'kit.mjs');
+  if (fs.existsSync(kitOutPath) && !forceOverwrite) {
+    const existing = fs.readFileSync(kitOutPath, 'utf8');
+    const verMatch = existing.match(/STYX_KIT_PATCH_VERSION\s*=\s*["']([^"']+)["']/);
+    const verLabel = verMatch ? verMatch[1] : 'unversioned-existing';
+    console.error(
+      `REFUSED: ${kitOutPath} already exists (${verLabel}) and contains tracked engine fixes (F-060..F-071).\n` +
+      `Re-running setup.cjs would wipe those fixes with the unpatched animated-shorts-kit.zip bundle.\n` +
+      `Pass --force-overwrite-kit ONLY if you intentionally want to discard local kit.mjs fixes.`
+    );
+    process.exitCode = 1;
+    return;
+  }
+  const positionalArgs = process.argv.slice(2).filter(a => !a.startsWith('--'));
   const source = path.resolve(process.env.INIT_CWD || process.cwd(),
-    process.argv[2] || process.env.STYX_KIT_CODE || bundledZip);
+    positionalArgs[0] || process.env.STYX_KIT_CODE || bundledZip);
   if (!source.toLowerCase().endsWith('.zip')) {
     await buildRuntime(source,source);
     return;
