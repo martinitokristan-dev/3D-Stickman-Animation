@@ -7,6 +7,7 @@ description: Run a pasted story, script, stickman, 3D animated short, or Filipin
 # Story Commands
 - **`/story`** *(this command)* — Runs **end to end** from the pasted story to the **review package in `review/<slug>/`** (beat stills contact sheet, 3 s clips, metrics, confidence report, lessons added, assumptions). Stops **ONLY** for: (1) a missing mandatory doc/registry, (2) a **NEW CATEGORY** set test still, (3) a **contradiction in the story**, or (4) a **failed gate that still fails after 2 automatic diagnose-fix-rerun rounds**. Full render happens **ONLY** when the user replies `RENDER FULL <draft|standard|hero>`.
 - **`/story careful`** (`.claude/commands/story-careful.md`) — Same self-loading pipeline, automatic 2-round gate fixes, and review-package endpoint, **and ALSO stops after the 4-Layer Needs Manifest, Story Map, Set Registry & Cast** for approval before building scenes.
+- **`/storybug`** (`.claude/commands/storybug.md`) — Free-text English/Taglish bug triage & root-cause fix (reproduce before fix → log next `F-NNN` first → class test across all looks → mutation-test check → fix → `motion-lint` + `>= 35 dB` golden regression → re-render ONLY affected clip).
 
 ---
 

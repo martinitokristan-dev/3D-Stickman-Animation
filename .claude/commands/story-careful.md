@@ -7,6 +7,7 @@ description: Careful mode for a pasted story, script, stickman, 3D animated shor
 # Story Commands
 - **`/story`** (`.claude/commands/story.md`) — Runs **end to end** to the **review package in `review/<slug>/`** (stops ONLY for a missing doc/registry, a **NEW CATEGORY** test still, a **story contradiction**, or a gate still failing after 2 auto-fix rounds). Full render happens **ONLY** on `RENDER FULL <draft|standard|hero>`.
 - **`/story careful`** *(this command)* — Same self-loading pipeline, automatic 2-round gate fixes, and review-package endpoint, **and ALSO stops after the 4-Layer Needs Manifest, Story Map, Set Registry & Cast** so you can approve them before building scenes.
+- **`/storybug`** (`.claude/commands/storybug.md`) — Free-text English/Taglish bug triage & root-cause fix (reproduce before fix → log next `F-NNN` first → class test across all looks → mutation-test check → fix → `motion-lint` + `>= 35 dB` golden regression → re-render ONLY affected clip).
 
 ---
 
